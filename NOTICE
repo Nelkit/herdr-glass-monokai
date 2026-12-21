@@ -1,0 +1,61 @@
+Glass Monokai for Herdr
+Copyright 2026 Nelkit Chavez
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This project includes or builds on the work below.
+
+
+Herdr (https://github.com/herdrdev/herdr-app)
+Licensed under the Apache License, Version 2.0.
+
+  Most of the gm-* mods started as copies of the mods shipped with Herdr
+  0.1.21 and were changed. Each changed file says so on its first line:
+
+    gm-changes   from changes
+    gm-files     from files
+    gm-pane      from sheet-pane
+    gm-sidebar   from sheet-side and spaces
+    gm-status    from workspace-status
+    gm-tabs      from sheet-tabs
+    overview.js  (in gm-agents, gm-sidebar, gm-status) partly from sheet-side
+
+  The layout file started from Herdr's main layout. Several icons come from
+  the same mods. The Herdr logo is not included: the layout shows the copy
+  that ships with the app. Herdr's name and logo belong to their owners.
+
+
+Huntaway (https://github.com/Hon-Lu/herdr-threads, herdr-huntaway)
+Licensed under the Apache License, Version 2.0.
+
+  Inspiration for two parts only: the Markdown viewer (gm-md) and the file
+  explorer (gm-files).
+
+
+Agent Deck (https://github.com/zztalker/herdr-agent-deck)
+Licensed under the Apache License, Version 2.0.
+
+  Inspiration for one part only: the Agents overview dialog (gm-agents), a
+  board with one column per agent state and a Terminals tab.
+
+
+Monokai for Herdr (https://github.com/pedroparra/herdr-monokai)
+Copyright 2026 Pedro J. Parra
+Licensed under the Apache License, Version 2.0.
+
+  Inspiration for one part only: how the Monokai palette maps to Herdr's
+  colors and agent states.
+
+
+Monokai
+
+  The Monokai color scheme was created by Wimer Hazenberg in 2006
+  (https://monokai.pro/history). This project is an independent layout inspired
+  by its palette. It is not affiliated with or endorsed by Monokai or Monokai
+  Pro, and includes no files from Monokai Pro.
+
+
+Lucide (https://lucide.dev)
+ISC License, with some icons from Feather (MIT). See LICENSE-Lucide.txt.
+
+  Icons in the shipped Herdr mods, some of them copied here.
