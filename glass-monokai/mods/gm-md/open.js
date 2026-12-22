@@ -1,4 +1,4 @@
-// Opening Markdown files beside the terminals. One viewer per tab: `gm-md.tabs` maps a tab to the
+// Opening Markdown files and pictures beside the terminals. One viewer per tab: `gm-md.tabs` maps a tab to the
 // file it shows, so Files, the pane headers and the viewer all agree on it.
 // A mod can't import another mod's files: gm-pane, gm-files and gm-changes carry this same file. Change all four together.
 import { panes, run, setShared, shared } from "herdr";
@@ -8,6 +8,8 @@ const TABS = "gm-md.tabs", MODE = "gm-md.mode";
 const opening = globalThis[Symbol.for("gm-md.opening")] ??= new Map();
 
 export const isMarkdown = path => /\.(md|markdown|mdown|mkdn?|mdx)$/i.test(path);
+// Pictures the viewer can draw.
+export const isImage = path => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(path);
 export const docOf = tab => shared(TABS)?.[tab] ?? null;
 export const viewerOf = tab => panes().find(p => p.tab === tab && p.mod === "gm-md") ?? null;
 // A viewer has no folder of its own: panels keep showing the one it was opened from.

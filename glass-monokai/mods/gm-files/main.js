@@ -3,7 +3,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, Input, InputState } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, watchFolder, appHome, theme, settings, window, props, run } from "herdr";
-import { docFolder, docOf, isMarkdown, openDoc, viewerOf } from "./open.js";
+import { docFolder, docOf, isImage, isMarkdown, openDoc, viewerOf } from "./open.js";
 import * as fs from "fs/promises";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
@@ -402,10 +402,10 @@ export default class Files extends View {
     });
   }
 
-  // Markdown opens beside the terminal; anything else previews in the panel.
+  // Markdown and this computer's pictures open beside the terminal; anything else previews in the panel.
   open(path, cx) {
     const tab = focused()?.tab;
-    if (isMarkdown(path) && tab) openDoc({ tab, file: under(this.root, path), on: this.on ?? null, cwd: this.root });
+    if ((isMarkdown(path) || (isImage(path) && !this.on)) && tab) openDoc({ tab, file: under(this.root, path), on: this.on ?? null, cwd: this.root });
     else this.show(path, cx);
     cx.notify();
   }

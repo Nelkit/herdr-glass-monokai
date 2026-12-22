@@ -49,10 +49,26 @@ function imageSize(b) {
 // Copies a local image into the cache, named by its content; keeps the 60 newest.
 const SCRIPT = 'mkdir -p "$2" && n="$(cksum < "$1" | tr -cs 0-9 - | sed "s/-*$//").$3" && cp "$1" "$2/$n" && echo "$n" && head -c 65536 "$1" | base64 | tr -d "\\n"; '
   + 'ls -t "$2" | tail -n +61 | while read -r old; do rm -f "$2/$old"; done';
+// Web pictures (badges, mostly) are fetched over HTTP(S), up to 5 MB, and kept for a day.
+const FETCH = 'mkdir -p "$2" && n="web-$(printf %s "$1" | cksum | tr -cs 0-9 - | sed "s/-*$//")" && f="$2/$n" && '
+  + '{ [ -n "$(find "$f" -mmin -1440 2>/dev/null)" ] || { curl -sSfL --max-time 10 --max-filesize 5000000 --proto "=http,https" --proto-redir "=http,https" -o "$f.part" "$1" && mv -f "$f.part" "$f"; } || [ -s "$f" ]; } && '
+  + 'k=$(head -c 4096 "$f" | LC_ALL=C tr -d "\\000") && case "$k" in *"<svg"*) e=svg ;; *PNG*) e=png ;; GIF8*) e=gif ;; *WEBP*) e=webp ;; *JFIF*|*Exif*) e=jpg ;; *) exit 1 ;; esac && '
+  + 'cp "$f" "$f.$e" && echo "$n.$e" && head -c 65536 "$f" | base64 | tr -d "\\n"; '
+  + 'ls -t "$2" | tail -n +121 | while read -r old; do rm -f "$2/$old"; done';
+
+function cached(r) {
+  const at = r.stdout.indexOf("\n");
+  return r.code === 0 && at > 0 ? { path: `${CACHE}/${r.stdout.slice(0, at)}`, size: imageSize(base64Bytes(r.stdout.slice(at + 1))) } : null;
+}
+
+export async function cacheWebImage(url) {
+  if (!/^https?:\/\//i.test(url)) return null;
+  return cached(await exec("sh", ["-c", FETCH, "gm-md", url, `${appHome()}/${CACHE}`], { timeout: 15000 }));
+}
+
 export async function cacheImage(path) {
   const ext = /\.(png|jpe?g|gif|webp|bmp|svg)$/i.exec(path)?.[1].toLowerCase();
   if (!ext) return null;
   const r = await exec("sh", ["-c", SCRIPT, "gm-md", path, `${appHome()}/${CACHE}`, ext], { timeout: 10000 });
-  const at = r.stdout.indexOf("\n");
-  return r.code === 0 && at > 0 ? { path: `${CACHE}/${r.stdout.slice(0, at)}`, size: imageSize(base64Bytes(r.stdout.slice(at + 1))) } : null;
+  return cached(r);
 }

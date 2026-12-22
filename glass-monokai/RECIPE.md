@@ -47,7 +47,9 @@ The window is blurred, tinted `#101114f2`, with 10px of padding and 10px between
 - **Agents button:** opens the Overview, a dialog up to 1240 × 580 with four columns (Needs you, Working, Done, Idle) and a Terminals tab for everything that isn't an agent. Click a card to go there.
 - **Tabs:** click to select, double-click to rename, drag to move, scroll to switch. Closing one asks first.
 - **Panel buttons:** one panel at a time; pressing the open one closes it. Each workspace remembers its own.
-- **Markdown:** the README button or a `.md` file in Files opens a viewer pane on the right, one per tab, with Preview, Split and Code. It updates when the file changes. Other files preview inside the panel.
+- **Markdown:** the README button or a `.md` file in Files opens a viewer pane on the right, one per tab, with Preview, Split and Code. It updates when the file changes. A picture (PNG, JPEG, GIF, WebP, BMP, SVG) clicked in Files opens in the same pane, fitted, without the Preview, Split and Code switch; on another machine it previews inside the panel. Other files preview inside the panel.
+- **Pictures and code:** lines that hold only pictures become a wrapping row (badges, screenshots). Fenced blocks sit on `#272822` in Monokai colors. A click on a picture opens it in a dialog at 90% of the window, fitted; another click shows its real size. A picture that links somewhere else follows the link.
+- **Editing:** **Edit** floats over the top right corner and switches Preview to Split. Cancel and Save (`cmd-s`) then take a row above the text. A file changed on disk is not overwritten.
 - **Commit** runs `git add -A` and then `git commit`: it takes every change in the repository. `cmd-enter` does the same.
 - **Usage** is read every 30 seconds while the window is visible. From 80% a bar turns orange. After a limit resets it says "No data" until the agent reports again.
 
@@ -88,9 +90,9 @@ It has its own colors: `theme` is `graphite` and `colors` replaces every one of 
 
 **Data:** `agents()`, `terminals()`, `spaces()`, `panes()`, `focused()`, `layout()`, `keys()`, `theme()`, and shared state for the space colors, the viewer's file per tab (`gm-md.tabs`) and its mode (`gm-md.mode`).
 
-**Commands:** `space.select`, `space.move`, `tab.select`, `tab.move`, `tab.rename`, `tab.close`, `pane.focus`, `pane.split`, `pane.zoom`, `pane.close`, `agent.focus`, `terminal.peek`, `terminal.pin`, `layout.show`, `layout.hide`, `layout.select`, `layout.resize`, `app.palette`, `app.settings`.
+**Commands:** `space.select`, `space.move`, `tab.select`, `tab.move`, `tab.rename`, `tab.close`, `pane.focus`, `pane.split`, `pane.zoom`, `pane.close`, `agent.focus`, `terminal.peek`, `terminal.pin`, `layout.show`, `layout.hide`, `layout.select`, `layout.resize`, `app.palette`, `app.settings`. The viewer opens its picture dialog with `openOverlay` and saves with `writeTextFile`.
 
-**Programs:** `git`; `hc` for machines and pins; `sh`, `find`, `grep` and `base64` to list, count and preview files; `open` for web links. `gm-usage/usage.sh` needs `jq` and reads `~/.claude/usage.json` and the newest logs in `~/.codex/sessions`.
+**Programs:** `git`; `hc` for machines and pins; `sh`, `find`, `grep` and `base64` to list, count and preview files; `open` for web links; `curl` for web pictures. `gm-usage/usage.sh` needs `jq` and reads `~/.claude/usage.json` and the newest logs in `~/.codex/sessions`.
 
 ## Watch out
 
@@ -101,8 +103,11 @@ It has its own colors: `theme` is `graphite` and `colors` replaces every one of 
 - **Don't add a margin for the hidden sidebar.** The window's padding is already there; a second one moves the tabs' border.
 - **`window()` has no size.** Use `globalThis.window.viewport_size()` while rendering, divided by `settings().zoom`.
 - **The viewer's pane has no folder.** Files and Changes must use the folder it was opened from, or they go blank when it has the focus.
-- **On another machine**, the viewer reads its file every 5 seconds and doesn't show pictures.
-- **Limits:** 500 entries per folder and 5,000 in all in Files; 200 search results; 2,000,000 characters in the viewer.
+- **On another machine**, the viewer reads its file every 5 seconds, shows web pictures only and can't edit.
+- **TextView draws no pictures and can't recolor code**, so the viewer cuts the file into text, code and picture blocks.
+- **Web pictures** are limited to 40 per file and 5 MB each, kept for a day, and asking for them tells their server.
+- **Closing the pane discards unsaved edits** without asking.
+- **Limits:** 500 entries per folder and 5,000 in all in Files; 200 search results; 2,000,000 characters in the viewer; 60 Monokai code blocks per file, each up to 520px high.
 - **Only tried on macOS.** `usage.sh` and the viewer's pictures need `sh`, so they won't work on plain Windows.
 
 ## Done when
@@ -113,5 +118,7 @@ It has its own colors: `theme` is `graphite` and `colors` replaces every one of 
 - The Agents button opens the Overview and a card takes you to its agent.
 - Files, Changes and Usage open one at a time, and pressing the open one closes it.
 - The README button opens the viewer, and Preview, Split and Code change it.
+- Badges show as pictures, a fenced block is in Monokai, and a click on a screenshot enlarges it.
+- Edit, change a line and Save: the file on disk has the change.
 - Hiding the sidebar leaves the tabs' border 10px from the window's edge.
 - Switching to another layout and back works.
