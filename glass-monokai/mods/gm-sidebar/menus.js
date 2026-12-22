@@ -3,6 +3,7 @@ import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { closeOverlay, exec, keys, machines, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
+import { ORDERS, chooseOrder, orderMode } from "./recent.js";
 
 export function formatShortcut(keys, mac) {
   const labels = mac
@@ -62,6 +63,7 @@ export class SidebarMenu {
     this.colors = false;
     this.focus = cx.focus_handle();
     this.focus.focus();
+    if (options.menu === "order") return;
     if (options.menu !== "space") {
       this.scroll = ScrollHandle.new();
       cx.spawn(async cx => {
@@ -109,6 +111,13 @@ export class SidebarMenu {
     ];
   }
 
+  orderItems() {
+    return ORDERS.map(([mode, label, glyph]) => ({ label, icon: glyph, checked: mode === orderMode(), action: () => {
+      chooseOrder(mode);
+      closeOverlay(props().overlay);
+    } }));
+  }
+
   spaceItems() {
     const { space: id } = this.options;
     const command = (label, icon, name) => ({ label, icon, hint: formatShortcut(keys().find(b => b.section === "global"
@@ -138,7 +147,8 @@ export class SidebarMenu {
   }
 
   render(t) {
-    const menu = this.options.menu === "space" ? this.spaceItems() : this.machines();
+    const menu = this.options.menu === "space" ? this.spaceItems()
+      : this.options.menu === "order" ? this.orderItems() : this.machines();
     const selected = shared("space.colors")?.[this.options.space] ?? DEFAULT_COLOR;
     return v_flex().id("sheet-side-menu").track_focus(this.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
       .when(Boolean(this.scroll) && menu.length > 9, el => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll))

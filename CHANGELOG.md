@@ -2,6 +2,24 @@
 
 All notable changes to Glass Monokai. Versions follow [Semantic Versioning](https://semver.org): while the layout is on `0.x`, a change that breaks an existing install raises the middle number.
 
+## [Unreleased]
+
+### Added
+
+- A sort button in the sidebar: Most recent, Alphabetical or Unsorted.
+
+### Changed
+
+- Workspaces are ordered by recent work, from their agents and their git changes, unless you pick another order.
+- The sidebar button moved to the Workspaces heading, and New space sits beside its title.
+- The Agents button has a bot icon.
+- The folded sidebar keeps the Agents button and lists workspaces as the open one does: same order, folders and folded worktrees.
+- A workspace's folder is drawn open while it shows its agents or worktrees.
+
+### Fixed
+
+- Folding a workspace hides its worktrees too.
+
 ## [0.3.0] - 2026-12-22
 
 Made with Herdr 0.1.21 on macOS.

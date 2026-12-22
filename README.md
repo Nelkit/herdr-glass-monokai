@@ -27,6 +27,7 @@ A translucent [Herdr](https://herdr.dev) layout in Monokai colors. Every area is
 ## 🧭 Overview
 
 - **Workspaces as cards.** Each has its color, its current branch and its agents. Worktrees get their own list under the agents.
+- **Workspace order.** A sort button offers Most recent (the default: the last one an agent worked in or whose files changed; clicking moves nothing), Alphabetical, or Unsorted to order them by dragging.
 - **Agents overview.** One button opens a board: Needs you, Working, Done, Idle, plus a Terminals tab.
 - **Side panel.** Files with search and Git marks, Changes with diffs and commit, and Usage with your Claude Code and Codex limits.
 - **Run and stop.** A project with a launch file gets a control at the right of the tabs. [How it works](#-run-and-stop).
