@@ -28,7 +28,7 @@ A translucent [Herdr](https://herdr.dev) layout in Monokai colors. Every area is
 - **Workspaces as cards.** Each has its color, its current branch and its agents. Worktrees get their own list under the agents.
 - **Agents overview.** One button opens a board: Needs you, Working, Done, Idle, plus a Terminals tab.
 - **Side panel.** Files with search and Git marks, Changes with diffs and commit, and Usage with your Claude Code and Codex limits.
-- **Markdown viewer.** Opens beside the terminal as Preview, Split or Code.
+- **Markdown viewer and editor.** Opens beside the terminal as Preview, Split or Code, with badges and pictures, Monokai code blocks, a larger view of any picture, and Edit and Save. Pictures clicked in Files open in the same pane.
 
 The full description of every region and behavior is in [`RECIPE.md`](glass-monokai/RECIPE.md), the brief an agent can use to rebuild the layout from scratch.
 
@@ -110,10 +110,10 @@ The layout works without any. To add these, merge them into `~/.config/herdr-app
 
 Mods are code, so here is what these do on your computer:
 
-- **Programs:** `git` (status, diffs, branches, and `add` and `commit` when you press Commit), `hc`, `jq`, and `sh`, `find`, `grep` and `base64` calls to list, count and preview files. Web links open with `open`, `xdg-open` or `explorer`. On Windows, Files lists folders with `powershell`.
+- **Programs:** `git` (status, diffs, branches, and `add` and `commit` when you press Commit), `hc`, `jq`, and `sh`, `find`, `grep` and `base64` calls to list, count and preview files. The Markdown viewer uses `curl` to fetch web pictures. Web links open with `open`, `xdg-open` or `explorer`. On Windows, Files lists folders with `powershell`.
 - **Files they read outside their folders:** the folders of your workspaces, `~/.claude/usage.json` and `~/.codex/sessions`.
-- **Files they write:** image previews, in Herdr's own `data/` folder.
-- **Network:** no requests of their own. Workspaces on other machines go through Herdr.
+- **Files they write:** image previews, in Herdr's own `data/` folder, and the Markdown file you edit when you press Save.
+- **Network:** opening a Markdown file downloads the web pictures it links (badges, screenshots), so those servers see your request. Nothing else makes requests of its own. Workspaces on other machines go through Herdr.
 
 > [!WARNING]
 > **Commit** runs `git add -A` and then `git commit`: it takes every change in the repository, not a selection.
@@ -123,7 +123,8 @@ Mods are code, so here is what these do on your computer:
 ## ⚠️ Known Limitations
 
 - **macOS only, so far.** Not tested on Windows or Linux. Usage and the viewer's pictures need `sh`, so they won't work on plain Windows.
-- **Other machines.** The Markdown viewer re-reads its file every 5 seconds and doesn't show pictures.
+- **Other machines.** The Markdown viewer re-reads its file every 5 seconds, shows web pictures only, and can't edit.
+- **Unsaved edits.** Closing the viewer's pane discards them without asking.
 - **Sizes.** Files shows up to 500 entries per folder and 5,000 in all, search returns up to 200 results, and the viewer reads up to 2,000,000 characters.
 
 ---

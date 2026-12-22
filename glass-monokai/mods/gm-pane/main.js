@@ -2,7 +2,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { panes, props, run, theme, home } from "herdr";
-import { docOf, MODES, openDoc, setViewMode, viewerOf, viewMode } from "./open.js";
+import { docOf, isImage, MODES, openDoc, setViewMode, viewerOf, viewMode } from "./open.js";
 
 function icon(p, size, color) {
   if (!p?.icon) return null;
@@ -60,10 +60,10 @@ export default class Pane extends View {
       .child(svg("mods/gm-files/file.svg").size(14).flex_none().text_color(t.dim))
       .child(div().flex_initial().min_w(40).truncate().font_medium().text_color(p.focused ? t.foreground : t.muted).child(doc ? doc.file.slice(at + 1) : p.title))
       .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(doc ? folder(doc.file.slice(0, at)) : ""))
-      .child(h_flex().flex_none().h(28).p(2).gap(2).items_center().rounded(8).border_1().border_color(t.border)
+      .when(!(doc && isImage(doc.file)), el => el.child(h_flex().flex_none().h(28).p(2).gap(2).items_center().rounded(8).border_1().border_color(t.border)
         .children(MODES.map(id => h_flex().id(`md-${id}-${p.pane}`).h(22).px(9).items_center().rounded(6).cursor_pointer()
           .text_size(12).text_color(id === mode ? t.foreground : t.muted).when(id === mode, el => el.bg(t.selected)).hover(s => s.text_color(t.foreground))
-          .on_click((_e, cx) => { cx.stop_propagation(); setViewMode(id); }).child(id[0].toUpperCase() + id.slice(1)))))
+          .on_click((_e, cx) => { cx.stop_propagation(); setViewMode(id); }).child(id[0].toUpperCase() + id.slice(1))))))
       .child(this.button(t, `md-zoom-${p.pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane: p.pane }).tooltip(p.zoomed ? "Show all panes" : "Zoom"))
       .child(this.button(t, `md-close-${p.pane}`, "close", "pane.close", { pane: p.pane }).tooltip("Close"));
   }
