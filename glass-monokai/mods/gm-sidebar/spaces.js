@@ -6,9 +6,10 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, setAgentOrder, watchFolder, window, checking, layoutOptions } from "herdr";
+import { agents, spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, setAgentOrder, watchFolder, window, checking, layoutOptions } from "herdr";
 import { statusMark } from "./agents.js";
 import { colorFill, DEFAULT_COLOR, PALETTE } from "./overview.js";
+import { byName, byRecent, noteAgents, orderMode } from "./recent.js";
 
 export { DEFAULT_COLOR, PALETTE };
 
@@ -56,6 +57,13 @@ const FALLBACK = 60000;
 // run out of the app's open files (256 when started from the Dock on macOS) or
 // past a machine core's 16 running execs, and those spaces wait for FALLBACK.
 const AT_ONCE = 6;
+// How often each project is compared with what it was, to tell that someone worked in it.
+const CHANGES = 10000;
+const fingerprint = text => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return `${text.length}:${h.toString(36)}`;
+};
 
 // Both runs, finished: a place isn't done while one of its runs still holds a slot.
 async function both(a, b) {
@@ -119,11 +127,14 @@ export class SpaceList {
     // Spaces whose agent branches the person folded; the rest show them.
     try { this.branchesFolded = new Set(JSON.parse(localStorage.getItem("spaces.branches.folded") ?? "[]")); } catch { this.branchesFolded = new Set(); }
     this.agentRows = new Map(); // space id -> { rows, order, count, state }, set on every render
+    try { this.worked = JSON.parse(localStorage.getItem("spaces.worked") ?? "{}") ?? {}; } catch { this.worked = {}; }
+    try { this.seen = JSON.parse(localStorage.getItem("spaces.seen") ?? "{}") ?? {}; } catch { this.seen = {}; } // location -> its project's state
     if (checking()) return;
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => { if (window()?.visible) this.refreshMachines(cx); });
     // Refresh only when the refs could have changed (see `due`).
     cx.timer.every(250, cx => { if (window()?.visible) this.checkNew(cx); });
+    cx.timer.every(CHANGES, cx => { if (window()?.visible) this.checkChanges(cx); });
   }
 
   save(key, value) {
@@ -348,9 +359,40 @@ export class SpaceList {
       && this.ordering.machines.every(name => ms.some(m => m.name === name && m.layout === "ready"));
   }
 
-  // Spaces in order, each worktree space moved under its main checkout's.
+  // Work done without an agent: a file saved, a commit, a checkout. Local repos only; opening a space
+  // or running something that changes nothing doesn't count.
+  checkChanges(cx) {
+    if (this.comparing) return;
+    this.comparing = true;
+    cx.spawn(async cx => {
+      try {
+        const sp = spaces();
+        const { locations } = spaceLocations(sp, panes());
+        const places = new Map(); // location -> the spaces in it
+        sp.forEach((s, i) => places.set(locations[i].key, [...places.get(locations[i].key) ?? [], s.id]));
+        for (const [key, ids] of places) {
+          const [on, cwd] = JSON.parse(key);
+          if (on || !this.git[key]) continue;
+          // Without optional locks, so that looking doesn't rewrite the index.
+          const git = (...args) => exec("git", ["--no-optional-locks", ...args], { cwd }).then(r => r.stdout);
+          const state = fingerprint((await Promise.all([git("rev-parse", "HEAD"), git("status", "--porcelain"), git("diff", "HEAD", "--numstat")])).join("\n"));
+          if (this.seen[key] === state) continue;
+          if (this.seen[key]) {
+            for (const id of ids) this.worked[id] = Date.now();
+            this.save("spaces.worked", this.worked);
+            cx.notify();
+          }
+          this.seen[key] = state;
+          this.save("spaces.seen", this.seen);
+        }
+      } catch {}
+      this.comparing = false;
+    });
+  }
+
+  // Spaces in the chosen order, each worktree space moved under its main checkout's.
   ordered(sp, ms) {
-    const { locations } = spaceLocations(sp, panes());
+    const { spaceByTab, locations } = spaceLocations(sp, panes());
     const now = Date.now();
     const list = sp.map((w, i) => {
       const key = locations[i].key;
@@ -366,7 +408,7 @@ export class SpaceList {
       if (!worktrees.has(r.g.repo)) worktrees.set(r.g.repo, []);
       worktrees.get(r.g.repo).push({ ...r, tree: true });
     }
-    const out = [];
+    let out = [];
     const placed = new Set(); // repos whose worktrees are listed (under the first of its spaces)
     for (const r of list) {
       if (nested(r)) continue;
@@ -375,6 +417,13 @@ export class SpaceList {
       placed.add(r.g.repo);
       for (const k of worktrees.get(r.g.repo) ?? []) out.push(k);
     }
+    // Recorded in every mode, so choosing "Most recent" later starts from the truth.
+    if (noteAgents(this.worked, agents(), spaceByTab)) this.save("spaces.worked", this.worked);
+    const mode = orderMode();
+    // A row being pressed stays where it is until the click ends.
+    if (mode !== "none" && this.pressed !== null) out.sort((a, b) => a.i - b.i);
+    else if (mode === "recent") out = byRecent(out, this.worked);
+    else if (mode === "name") out = byName(out);
     // Simulate the batch so later indexes include earlier moves. An attempted
     // write can lose a sync conflict: allow the echo to settle before retrying.
     const order = sp.map(w => w.id);
@@ -401,8 +450,9 @@ export class SpaceList {
   // without them there is nothing to tell apart, so there are none.
   boxRows(t, group, draw) {
     const [main, ...trees] = group;
-    const [head, ...agents] = draw(main);
-    if (!trees.length) return [head, ...agents];
+    const [head, ...agents] = draw({ ...main, trees });
+    // Folding the checkout puts away its worktrees along with its agents.
+    if (!trees.length || this.branchesFolded.has(main.w.id)) return [head, ...agents];
     const subtitle = text => h_flex().id(`sub-${text}-${main.w.id}`).h(24).flex_none().px(8).items_center()
       .text_size(11).font_medium().text_color(t.dim).child(text);
     return [head, ...(agents.length ? [subtitle("Agents"), ...agents] : []), subtitle("Worktrees"),
@@ -429,13 +479,6 @@ export class SpaceList {
     const drawAll = list => {
       const items = [];
       let at = -1;
-      if (collapsed) {
-        for (const r of list) {
-          if (r.w.active) at = items.length;
-          items.push(...draw(r));
-        }
-        return { items, at };
-      }
       // A repo and its worktrees share one box; spaces without agents sit below, unboxed.
       const groups = [];
       for (const r of list) {
@@ -444,6 +487,17 @@ export class SpaceList {
       }
       const boxed = groups.filter(g => g.some(r => countOf(r) > 0));
       const bare = groups.filter(g => !g.some(r => countOf(r) > 0));
+      // The rail lists the same spaces in the same order, with a rule where "No agents" starts.
+      if (collapsed) {
+        for (const [i, [main, ...trees]] of [...boxed, ...bare].entries()) {
+          if (i === boxed.length && i > 0) items.push(railCell(div().w(24).h(1).mb(6).bg(t.border)));
+          for (const r of [{ ...main, trees }, ...(this.branchesFolded.has(main.w.id) ? [] : trees)]) {
+            if (r.w.active) at = items.length;
+            items.push(...draw(r));
+          }
+        }
+        return { items, at };
+      }
       for (const g of boxed) {
         const active = g.some(r => r.w.active);
         if (active) at = items.length;
@@ -570,7 +624,7 @@ export class SpaceList {
       .when(g.behind > 0, (el) => el.child(div().flex_none().child(`\u2193${g.behind}`)));
   }
 
-  row({ w, i, g, tree, listed }, t, fill, fromIndex, sp) {
+  row({ w, i, g, tree, listed, trees = [] }, t, fill, fromIndex, sp) {
     const on = w.active;
     const emoji = EMOJI.exec(w.name)?.[0];
     const letters = lettersOn();
@@ -578,6 +632,9 @@ export class SpaceList {
     const foldedBranches = this.branchesFolded.has(w.id);
     const hue = fill;
     const boxed = Boolean(agents) && agents.count > 0;
+    const foldable = Boolean(agents) || trees.length > 0;
+    // What a folded row still has to say: its own agents, or those of the worktrees it hides.
+    const state = [w, ...trees.map(r => r.w)].map(s => this.agentRows.get(s.id)?.state).find(s => s && s !== "idle");
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
@@ -617,7 +674,7 @@ export class SpaceList {
           if (index !== -1) run("space.move", { id: from, index: index + 1 });
         } else if (from === w.id) {
           // Clicking the open workspace folds or unfolds its agents; any other one opens it.
-          if (w.active && agents) this.toggleBranches(w.id, cx);
+          if (w.active && foldable) this.toggleBranches(w.id, cx);
           else run("space.select", { id: w.id });
         }
         cx.notify();
@@ -631,7 +688,8 @@ export class SpaceList {
             .child(svg("mods/workspace-chrome/branch.svg").size(listed ? 15 : 13).text_color(t.dim))))
           .when(!tree, el => el.child(h_flex().w(boxed ? 21 : 20).flex_none().items_center().justify_center()
             .child(emoji ? div().text_size(15).child(emoji)
-              : svg("mods/workspace-chrome/folder.svg").size(boxed ? 21 : 20).flex_none().text_color(hue))))
+              : svg(foldable && !foldedBranches ? "mods/gm-sidebar/folder-open.svg" : "mods/workspace-chrome/folder.svg")
+                .size(boxed ? 21 : 20).flex_none().text_color(hue))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_size(listed ? 13 : 13.5).font_medium()
             .text_color(tree ? (on ? t.foreground : t.muted) : boxed || on ? hue : t.muted)
             .child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
@@ -639,11 +697,13 @@ export class SpaceList {
             : div().flex_1())
           .when(Boolean(agents), el => el.child(div().flex_none().text_size(12).text_color(t.dim).child(String(agents.count))))
           // Folded branches still say if something in them needs you.
-          .when(Boolean(agents) && foldedBranches && agents.state && agents.state !== "idle", el => el.child(statusMark(t, agents.state, true)))
+          .when(foldedBranches && Boolean(state), el => el.child(statusMark(t, state, true)))
       );
   }
 
-  compact({ w, tree }, t, fill) {
+  compact({ w, tree, trees = [] }, t, fill) {
+    // The folder is drawn open or closed as in the open list.
+    const open = (this.agentRows.has(w.id) || trees.length > 0) && !this.branchesFolded.has(w.id);
     const emoji = EMOJI.exec(w.name)?.[0];
     // Only states worth a look get a dot, on the mark's corner; an idle space shows none.
     const status = ["blocked", "done", "working"].includes(w.status) ? w.status : null;
@@ -666,7 +726,8 @@ export class SpaceList {
       // The same icon as the open list, so a folded space is still recognised.
       .child(div().relative().flex_none()
         .child(emoji && !tree ? div().text_size(16).child(emoji)
-          : svg(`mods/workspace-chrome/${tree ? "branch" : "folder"}.svg`).size(tree ? 18 : 22).text_color(fill))
+          : svg(tree ? "mods/workspace-chrome/branch.svg" : open ? "mods/gm-sidebar/folder-open.svg" : "mods/workspace-chrome/folder.svg")
+            .size(tree ? 18 : 22).text_color(fill))
         .when(Boolean(status), el => el.child(div().absolute().top(-3).right(-3).size(8).rounded_full()
           .bg(tone(t, status)))))
       .when(lettersOn(), el => el.child(div().h(12).flex_none().text_size(9.5).line_height("12px").font_semibold()

@@ -6,6 +6,7 @@ import { AgentList } from "./agents.js";
 import { overview } from "./overview.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
+import { ORDERS, orderMode } from "./recent.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 // As large as the design, or what the window leaves. `size`: the window's, in the px we write.
@@ -36,7 +37,7 @@ export default class SheetSide extends View {
 
   search(t, mac, width) {
     const hint = formatShortcut(keys().find(k => k.section === "global" && k.action === "app.palette")?.keys, mac);
-    return h_flex().id("sheet-search").h(28).flex_1().min_w(0).items_center().px(9).gap(8).rounded(7)
+    return h_flex().id("sheet-search").h(32).flex_1().min_w(0).items_center().px(9).gap(8).rounded(9)
       .bg(t.hover).text_color(t.dim).hover(s => s.bg(t.selected).text_color(t.foreground)).cursor_pointer()
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run("app.palette"))
       .child(svg("mods/workspace-chrome/search.svg").size(14).flex_none())
@@ -44,22 +45,24 @@ export default class SheetSide extends View {
       .when(Boolean(hint) && width >= 210, el => el.child(div().flex_none().text_size(11).child(hint)));
   }
 
-  top(t, narrow, mac, width) {
+  // Folds or unfolds the sidebar: beside the workspaces' buttons, and on the rail in the top block.
+  foldButton(t, narrow) {
     const label = narrow ? "Expand sidebar" : sidebarMode() === "hide" ? "Hide sidebar" : "Fold sidebar";
-    const toggle = this.button(t, "sheet-sidebar-toggle", "sidebar", label,
-      toggleSidebar);
+    return this.button(t, "sheet-sidebar-toggle", "sidebar", label, toggleSidebar);
+  }
+
+  top(t, narrow, mac, width) {
     const hasLights = mac && !window()?.fullscreen;
     if (narrow) {
       // The bottom expand button stays clear of the native title bar at any zoom.
       const rail = h_flex().size_full().justify_center();
-      return hasLights && window()?.titlebar === "none" ? rail : rail.pt(11).items_center().child(toggle);
+      return hasLights && window()?.titlebar === "none" ? rail : rail.pt(11).items_center().child(this.foldButton(t, narrow));
     }
 
-    // The window buttons take the row's left side; then the Herdr logo, the search field and the fold button.
-    return h_flex().size_full().pl(hasLights ? 76 : 10).pr(8).gap(8).items_center()
-      .child(image("frame/welcome/herdr.png").size(22).rounded(5).flex_none())
-      .child(this.search(t, mac, width - 60))
-      .child(toggle);
+    // The window buttons take the row's left side; then the Herdr logo and the search field.
+    return h_flex().size_full().pl(hasLights ? 76 : 10).pr(6).gap(8).items_center()
+      .child(image("frame/welcome/herdr.png").size(28).rounded(7).flex_none())
+      .child(this.search(t, mac, width - 26));
   }
 
   heading(t, title) {
@@ -95,13 +98,25 @@ export default class SheetSide extends View {
     // Measuring the window is only allowed while drawing, so the click uses this.
     const view = globalThis.window.viewport_size(), zoom = settings().zoom || 1;
     const size = { width: view.width / zoom, height: view.height / zoom };
-    return h_flex().id("sheet-agents").h(26).flex_none().px(9).gap(7).items_center().rounded(7).border_1().border_color(t.border)
-      .bg(t.hover).text_size(12).text_color(t.foreground).cursor_pointer().hover(s => s.bg(t.selected)).tooltip("Agents overview")
+    const rail = !expanded(width);
+    return h_flex().id("sheet-agents").h(26).flex_none().relative().px(rail ? 3 : 9).gap(rail ? 3 : 7).items_center().rounded(7).border_1().border_color(t.border)
+      .bg(t.hover).text_size(rail ? 11 : 12).text_color(t.foreground).cursor_pointer().hover(s => s.bg(t.selected)).tooltip("Agents overview")
       .on_click(() => openOverview(size))
-      .child(svg("mods/gm-agents/board.svg").size(13).flex_none())
-      .when(width >= 210, el => el.child("Agents"))
+      .child(svg("mods/gm-sidebar/bot.svg").size(rail ? 13 : 15).flex_none())
+      .when(rail || width >= 210, el => el.child("Agents"))
+      // On the rail the count sits on the corner, as there is no room beside the name.
       .when(waiting > 0, el => el.child(h_flex().h(17).min_w(17).px(5).items_center().justify_center().rounded_full()
-        .bg("#f926722e").text_color("#ff86af").text_size(10.5).font_semibold().child(String(waiting))));
+        .when(rail, badge => badge.absolute().top(-7).right(-6).h(14).min_w(14).px(3))
+        .bg(rail ? t.blocked : "#f926722e").text_color(rail ? "#17181a" : "#ff86af").text_size(rail ? 9.5 : 10.5).font_semibold().child(String(waiting))));
+  }
+
+  orderButton(t) {
+    const label = ORDERS.find(([mode]) => mode === orderMode())[1];
+    return h_flex().id("sheet-space-order").size(26).flex_none().items_center().justify_center().rounded(7)
+      .text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().tooltip(`Order: ${label}`)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click(() => openOverlay({ mod: "gm-sidebar", kind: "popup", width: 180, height: 103, props: { menu: "order" } }))
+      .child(svg("mods/gm-sidebar/sort.svg").size(15).flex_none());
   }
 
   revealSpace() {
@@ -118,7 +133,7 @@ export default class SheetSide extends View {
     // Same test as top(): without the window buttons, that block shows the expand button itself.
     const lights = mac && !window()?.fullscreen && window()?.titlebar === "none";
     const allSpaces = spaces();
-    const spaceRows = this.spaces.rows(t, narrow, allSpaces, narrow ? undefined : this.agents.bySpace(t));
+    const spaceRows = this.spaces.rows(t, narrow, allSpaces, this.agents.bySpace(t));
     const active = allSpaces.find(s => s.active)?.id;
     if (active !== this.revealed || this.spaces.activeAt !== this.revealedAt || this.narrow !== narrow) {
       this.revealed = active;
@@ -126,18 +141,21 @@ export default class SheetSide extends View {
       this.narrow = narrow;
       this.revealSpace();
     }
+    const newSpace = this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new"));
     return v_flex().size_full().min_h(0).text_size(13)
       .on_window_mouse_move((e, cx) => {
         if (e.pressed_button !== "left") this.cancelSpaceDrag(cx);
       })
-      .child(this.heading(t, narrow ? "" : "Workspaces").mt(1).mx(narrow ? 0 : 8)
+      // On the rail: the same two buttons in the same order, and Agents under them.
+      .child(narrow
+        ? v_flex().flex_none().mt(1).pb(14).gap(4).items_center()
+          .child(h_flex().h(30).gap(4).items_center().child(newSpace)
+            .when(lights, el => el.child(this.foldButton(t, narrow))))
+          .child(this.agentsButton(t, width))
         // Room above and below the Agents button, as in the design.
-        .when(!narrow, el => el.h(48).pt(4))
-        // On macOS the window buttons fill the block above the rail, so the expand button sits here.
-        .when(narrow, el => el.justify_center().px(0).gap(4)
-          .when(lights, el => el.child(this.button(t, "sheet-sidebar-expand", "sidebar", "Expand sidebar", toggleSidebar))))
-        .child(h_flex().gap(4).items_center().when(!narrow, el => el.child(this.agentsButton(t, width)))
-          .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new")))))
+        : this.heading(t, h_flex().gap(4).items_center().child("Workspaces").child(newSpace)).mt(1).mx(8).h(48).pt(4)
+          .child(h_flex().gap(4).items_center().child(this.agentsButton(t, width)).child(this.orderButton(t))
+            .child(this.foldButton(t, narrow))))
       .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
         .on_size_change((_size, cx) => {

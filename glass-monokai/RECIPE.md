@@ -12,8 +12,8 @@ The window is blurred, tinted `#101114f2`, with 10px of padding and 10px between
 
 **Left column, 318px:**
 
-1. **Top box** (46px): room for the window buttons, the Herdr logo (22px), a "Search or run" field with the palette's shortcut, and the sidebar button.
-2. **Workspaces** (fills the height). The heading has an **Agents** button, with a pink count when some need you, and a `+`. Then:
+1. **Top box** (46px): room for the window buttons, the Herdr logo (28px), a 32pxnd a "Search or run" field with the palette's shortcut.
+2. **Workspaces** (fills the height). The heading has the title and a `+` on the left; on the right, an **Agents** button with a bot icon and a pink count when some need you, the sort button and the sidebar button. Then:
    - **A card per workspace with agents**: 1px border in its color (20%, or 50% for the open one), a 2.5% or 5% fill, 10px corners. Its header has a 21px folder and the name in the color, then in grey the current Git branch, `↑`/`↓` commits and the number of agents.
    - **Agent rows** (37px): the program's own icon at 21px, the title, the time in its state and a status mark. Sub-agents hang below at 31px.
    - **Worktrees** join their checkout's card. Only then do two small subtitles appear, "Agents" and "Worktrees".
@@ -42,7 +42,7 @@ The window is blurred, tinted `#101114f2`, with 10px of padding and 10px between
 | done | cyan dot | cyan dot |
 | idle | grey ring | grey ring |
 
-- **Workspaces:** click one to open it; click the open one to fold its agents. A folded one still shows a mark if an agent is working, done or needs you. Drag to reorder, right-click for the menu.
+- **Workspaces:** click one to open it; click the open one to fold its agents and worktrees; its folder is drawn open or closed to match. The folded sidebar keeps **Agents** under the `+` and sidebar buttons, and lists the workspaces in the same order with the same folders. A folded one still shows a mark if an agent is working, done or needs you. The sort button picks their order: **Most recent** (the default: on top, the one where an agent last changed state or, in a local git repo, files or commits last changed; opening or clicking moves nothing), **Alphabetical**, or **Unsorted**, where they keep the order you drag them into. Right-click for the menu.
 - **Sidebar button:** folds the sidebar to a rail of icons, or hides it, as the layout's "Sidebar button" option says.
 - **Agents button:** opens the Overview, a dialog up to 1240 × 580 with four columns (Needs you, Working, Done, Idle) and a Terminals tab for everything that isn't an agent. Click a card to go there.
 - **Tabs:** click to select, double-click to rename, drag to move, scroll to switch. Closing one asks first.
