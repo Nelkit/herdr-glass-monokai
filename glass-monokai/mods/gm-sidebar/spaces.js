@@ -504,6 +504,8 @@ export class SpaceList {
         const hue = markFill(t, colors[g[0].w.id]);
         items.push(v_flex().id(`box-${g[0].w.id}`).flex_none().p(3).mb(8).rounded(10).border_1()
           .border_color(hue + (active ? "80" : "33")).bg(hue + (active ? "0d" : "06"))
+          // The open one has a thicker edge; less padding keeps its size.
+          .when(active, el => el.border_2().p(2))
           .children(this.boxRows(t, g, draw)));
       }
       if (bare.length) {
@@ -686,7 +688,11 @@ export class SpaceList {
           .items_center()
           .when(Boolean(tree), el => el.pl(listed ? 9 : 22).child(h_flex().w(listed ? 21 : 13).flex_none().justify_center()
             .child(svg("mods/workspace-chrome/branch.svg").size(listed ? 15 : 13).text_color(t.dim))))
-          .when(!tree, el => el.child(h_flex().w(boxed ? 21 : 20).flex_none().items_center().justify_center()
+          .when(!tree, el => el.child(h_flex().id(`space-fold-${w.id}`).w(boxed ? 21 : 20).flex_none().items_center().justify_center()
+            // The folder only folds or unfolds; the rest of the row opens the workspace.
+            .when(foldable, icon => icon
+              .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+              .on_click((_e, cx) => this.toggleBranches(w.id, cx)))
             .child(emoji ? div().text_size(15).child(emoji)
               : svg(foldable && !foldedBranches ? "mods/gm-sidebar/folder-open.svg" : "mods/workspace-chrome/folder.svg")
                 .size(boxed ? 21 : 20).flex_none().text_color(hue))))
@@ -718,7 +724,7 @@ export class SpaceList {
       .items_center()
       // The open space gets the tinted box it has in the open list.
       .border_color(w.active ? fill + "80" : "#00000000")
-      .when(w.active, (el) => el.bg(fill + "1f"))
+      .when(w.active, (el) => el.bg(fill + "1f").border_2())
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(() => run("space.select", { id: w.id }))
       .on_mouse_down("right", () => this.menu(w))
