@@ -2,6 +2,17 @@
 
 All notable changes to Glass Monokai. Versions follow [Semantic Versioning](https://semver.org): while the layout is on `0.x`, a change that breaks an existing install raises the middle number.
 
+## [Unreleased]
+
+### Changed
+
+- Clicking a workspace's folder icon folds or unfolds it without opening the workspace.
+- The open workspace has a thicker border.
+
+### Fixed
+
+- Switching workspaces no longer shows "This view could not be re-rendered" in the tab bar.
+
 ## [0.4.0] - 2026-12-22
 
 Made with Herdr 0.1.21 on macOS.

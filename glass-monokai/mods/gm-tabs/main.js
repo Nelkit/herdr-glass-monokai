@@ -105,7 +105,11 @@ export default class Tabs extends View {
       this.launcher = {};
       this.loadLaunch(cx);
       cx.timer.every(3000, cx => { if (window()?.visible !== false) this.loadLaunch(cx); });
-      cx.timer.every(500, () => { drain(this.launcher); });
+      cx.timer.every(500, cx => {
+        // Another project: load its control here, since render may not call cx.notify().
+        if (JSON.stringify(activeProject()) !== this.launchAt) this.loadLaunch(cx);
+        drain(this.launcher);
+      });
     }
     this.pressed = null;
     this.scroll = ScrollHandle.new();
@@ -331,12 +335,13 @@ export default class Tabs extends View {
     const compact = rowWidth - Math.max(6, lightsPadding) - 12 - captions - restore - 28 < 90;
     // 6: the same space a tab has above and below it in the 46 px box.
     const left = Math.max(compact ? 4 : 6, lightsPadding);
-    // The run control sits as far from the edge as it does from the top and bottom (6 in the 46 px box).
-    const right = compact ? 4 : this.launch ? 6 : 12;
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
     // The run control keeps its place: the tabs scroll in what it leaves.
-    if (this.launcher && JSON.stringify(activeProject()) !== this.launchAt) this.loadLaunch(cx);
-    const control = runControl(this.launch, t, TAB_HEIGHT), runWidth = control ? (this.runWidth ?? 190) + 8 : 0;
+    // Never show one project's control under another while its own is still loading.
+    const launch = JSON.stringify(activeProject()) === this.launchAt ? this.launch : null;
+    const control = runControl(launch, t, TAB_HEIGHT), runWidth = control ? (this.runWidth ?? 190) + 8 : 0;
+    // The run control sits as far from the edge as it does from the top and bottom (6 in the 46 px box).
+    const right = compact ? 4 : control ? 6 : 12;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28 - runWidth;
     // Keep room for the active tab before giving any of it to the panels.
     const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0);
