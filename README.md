@@ -64,6 +64,23 @@ cp -Rn mods/gm-* ~/.config/herdr-app/mods/
 herdr-app do layout.switch --name glass-monokai
 ```
 
+### Update
+
+Versions and what changed in each are in [`CHANGELOG.md`](CHANGELOG.md). The install commands never overwrite, so updating takes these, run inside your clone.
+
+> [!WARNING]
+> They replace the layout file and the `gm-*` mods, including any changes you made to them. The first two commands keep a copy.
+
+```sh
+mkdir -p ~/glass-monokai-backup
+cp -R ~/.config/herdr-app/mods/gm-* ~/.config/herdr-app/layouts/glass-monokai.json ~/glass-monokai-backup/
+git switch main && git pull
+cp glass-monokai/layouts/glass-monokai.json ~/.config/herdr-app/layouts/
+cp -R glass-monokai/mods/gm-* ~/.config/herdr-app/mods/
+```
+
+To stay on one version, replace `git switch main && git pull` with `git fetch --tags && git checkout v0.2.0`.
+
 ### Switch back or remove
 
 `ctrl-shift-l` switches back to your other layouts. To remove Glass Monokai, switch to another layout and delete `layouts/glass-monokai.json` and the `mods/gm-*` folders in `~/.config/herdr-app`.
