@@ -2,7 +2,7 @@
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions } from "herdr";
-import { age, appIcon, labelsFor } from "./overview.js";
+import { age, appIcon, inside, labelsFor } from "./overview.js";
 
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 const urgency = status => rank[status] ?? 0;
@@ -187,7 +187,8 @@ export class AgentList {
     const pic = appIcon(k.program, 17, t);
     return h_flex().id(`helper-${k.address}`).h(31).pl(18).pr(8).gap(7).rounded(7).flex_none().items_center()
       .when(k.address === shown, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
-      .on_click(() => run(listed.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
+      // A sub-agent without a terminal leads to its agent's.
+      .on_click(() => run(listed.has(k.owner ?? k.address) ? "pane.focus" : "terminal.peek", { terminal: k.owner ?? k.address }))
       .child(this.gutter(t, lines, 15))
       .when(Boolean(pic), el => el.child(div().flex_none().child(pic)))
       .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(k.address === shown ? t.foreground : t.muted)
@@ -207,8 +208,11 @@ export class AgentList {
       if (!families.has(k.parent)) families.set(k.parent, []);
       families.get(k.parent).push(k);
     }
+    const byAddress = new Map(all.map(k => [k.address, k]));
     const tree = (parent, lead = []) => {
-      const members = families.get(parent) ?? [];
+      const owner = byAddress.get(parent);
+      const unseen = inside(owner).map(k => ({ ...k, program: owner.program }));
+      const members = [...(families.get(parent) ?? []), ...unseen];
       return members.flatMap((k, i) => {
         const last = i === members.length - 1;
         const status = listed.get(k.address) ?? (k.status === "error" ? "blocked" : k.status === "done" ? "idle" : k.status);

@@ -1,10 +1,11 @@
 // Overview dialog: every agent on a board by state, or the terminals that aren't agents.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { checking, closeOverlay, home, panes, props, run, shared, spaces, terminals, theme, window } from "herdr";
+import { agents, checking, closeOverlay, home, panes, props, run, shared, spaces, terminals, theme, window } from "herdr";
 import { age, appIcon, clean, colorFill, labelsFor, overview } from "./overview.js";
 
 const COLUMNS = [["blocked", "Needs you"], ["working", "Working"], ["done", "Done"], ["idle", "Idle"]];
+const SHOWN = 4; // Active sub-agents named on a card.
 
 function folder(cwd) {
   const h = home();
@@ -50,6 +51,9 @@ export default class Overview extends View {
   card(t, item, title, colors, now) {
     const { agent: a, helpers, status } = item, hue = colorFill(colors[a.space]), waiting = status === "blocked";
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null, pic = appIcon(a.program, 18, t);
+    // Those at work now, by name; a long list is cut short.
+    const active = helpers.map(k => ({ ...k, status: agents().find(x => x.address === k.address)?.status ?? k.status }))
+      .filter(k => ["working", "blocked", "error"].includes(k.status));
     return v_flex().id(`card-${a.address}`).flex_none().px(12).py(11).gap(9).rounded(9).border_1()
       .border_color(waiting ? t.blocked + "99" : t.border).bg("#ffffff0a").hover(s => s.bg(t.hover)).cursor_pointer()
       .on_click(() => { this.close(); run("agent.focus", { terminal: a.address }); })
@@ -60,7 +64,14 @@ export default class Overview extends View {
         .child(div().flex_1().min_w(0).truncate().text_color(hue).child(machine ? `${a.space_name} · ${machine}` : a.space_name))
         .when(a.since != null, el => el.child(div().flex_none().child(age(now - a.since)))))
       .when(helpers.length > 0, el => el.child(div().text_size(12).text_color(t.dim)
-        .child(`${helpers.length} subagent${helpers.length === 1 ? "" : "s"}`)));
+        .child(`${helpers.length} subagent${helpers.length === 1 ? "" : "s"}`)))
+      .when(active.length > 0, el => el.child(v_flex().gap(4)
+        .children(active.slice(0, SHOWN).map(k => h_flex().gap(7).items_center().pl(4).text_size(12).text_color(t.muted)
+          .child(h_flex().w(12).flex_none().justify_center().child(k.status === "working"
+            ? svg("mods/workspace-chrome/spinner.svg").size(11).text_color(t.working).spin(900)
+            : div().size(7).rounded_full().bg(t.blocked)))
+          .child(div().flex_1().min_w(0).truncate().child(k.name || k.template || k.program?.name || k.address))))
+        .when(active.length > SHOWN, list => list.child(div().pl(23).text_size(11.5).text_color(t.dim).child(`+${active.length - SHOWN} more`)))));
   }
 
   board(t, list) {
