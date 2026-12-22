@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to Glass Monokai. Versions follow [Semantic Versioning](https://semver.org): while the layout is on `0.x`, a change that breaks an existing install raises the middle number.
+
+## [0.2.0] - 2026-12-22
+
+Made with Herdr 0.1.21 on macOS.
+
+### Added
+
+- Badges and pictures in the Markdown viewer. Web pictures are fetched with `curl`.
+- Monokai code blocks in the preview.
+- A larger view of a picture on click.
+- Editing and saving Markdown files.
+- Pictures clicked in Files open in a pane.
+
+## [0.1.0] - 2026-12-22
+
+Made with Herdr 0.1.21 on macOS.
+
+### Added
+
+- First release of the Glass Monokai layout.
+
+[0.2.0]: https://github.com/Nelkit/herdr-glass-monokai/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Nelkit/herdr-glass-monokai/releases/tag/v0.1.0
