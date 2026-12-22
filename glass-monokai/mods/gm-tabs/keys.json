@@ -1,0 +1,5 @@
+{
+  "layout:glass-monokai": {
+    "cmd-x": "gm-tabs.close_tab"
+  }
+}

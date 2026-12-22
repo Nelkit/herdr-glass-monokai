@@ -4,21 +4,22 @@ All notable changes to Glass Monokai. Versions follow [Semantic Versioning](http
 
 ## [Unreleased]
 
-### Changed
-
-- Clicking a workspace's folder icon folds or unfolds it without opening the workspace.
-- The open workspace has a thicker border.
-
-### Fixed
-
-- Switching workspaces no longer shows "This view could not be re-rendered" in the tab bar.
-
-## [Unreleased]
-
 ### Added
 
 - Sub-agents that run inside Claude Code or Pi show as branches under their agent, with optional hooks and an extension. The Codex hooks are included but untested.
 - The Agents board names the sub-agents at work on each card.
+- `cmd-x` asks before it closes a tab. Add the key from `mods/gm-tabs/keys.json` to your `keys.json`.
+
+### Changed
+
+- Clicking a workspace's folder icon folds or unfolds it without opening the workspace.
+- The open workspace has a thicker border.
+- Three or more services are tiled in a grid instead of side by side.
+- The `Run` tab moves to the end of the tabs.
+
+### Fixed
+
+- Switching workspaces no longer shows "This view could not be re-rendered" in the tab bar.
 
 ## [0.4.0] - 2026-12-22
 

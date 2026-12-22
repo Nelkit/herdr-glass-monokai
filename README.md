@@ -84,6 +84,14 @@ cp -R glass-monokai/mods/gm-* ~/.config/herdr-app/mods/
 
 To stay on one version, replace `git switch main && git pull` with `git fetch --tags && git checkout v0.4.0`.
 
+### Confirm before closing a tab
+
+To make `cmd-x` ask first, add this to `~/.config/herdr-app/keys.json`:
+
+```json
+"layout:glass-monokai": { "cmd-x": "gm-tabs.close_tab" }
+```
+
 ### Switch back or remove
 
 `ctrl-shift-l` switches back to your other layouts. To remove Glass Monokai, switch to another layout and delete `layouts/glass-monokai.json` and the `mods/gm-*` folders in `~/.config/herdr-app`.
@@ -178,7 +186,7 @@ Create `.herdr/launch.json` in the project. Comments and trailing commas are fin
 
 - **The control.** It shows a service's name, with the icon of its tool, and a play button that becomes stop while the service runs.
 - **Several services.** Click the name to open the list: pick the service the button acts on, play or stop each one, or use **Run all** and **Stop all**. A badge counts those running.
-- **Where they run.** The first service opens a `Run` tab, and the next ones split it to the right. Each runs in your shell, so tools set up in its profile are found.
+- **Where they run.** The first service opens a `Run` tab after your other tabs, and the next ones share it: two side by side, three as one beside two stacked, four as two by two. Each runs in your shell, so tools set up in its profile are found.
 - **Stop** ends the service and closes its pane.
 - **A command that ends by itself** leaves its output, its exit code and a shell in the pane. Running it again replaces that pane.
 - **Edits to the file** are picked up within a few seconds, and running services stay tracked after the mods reload.
