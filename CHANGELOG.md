@@ -2,7 +2,9 @@
 
 All notable changes to Glass Monokai. Versions follow [Semantic Versioning](https://semver.org): while the layout is on `0.x`, a change that breaks an existing install raises the middle number.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-22
+
+Made with Herdr 0.1.21 on macOS.
 
 ### Added
 
@@ -74,6 +76,7 @@ Made with Herdr 0.1.21 on macOS.
 
 - First release of the Glass Monokai layout.
 
+[0.5.0]: https://github.com/Nelkit/herdr-glass-monokai/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Nelkit/herdr-glass-monokai/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Nelkit/herdr-glass-monokai/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Nelkit/herdr-glass-monokai/compare/v0.1.0...v0.2.0
