@@ -13,6 +13,13 @@ All notable changes to Glass Monokai. Versions follow [Semantic Versioning](http
 
 - Switching workspaces no longer shows "This view could not be re-rendered" in the tab bar.
 
+## [Unreleased]
+
+### Added
+
+- Sub-agents that run inside Claude Code or Pi show as branches under their agent, with optional hooks and an extension. The Codex hooks are included but untested.
+- The Agents board names the sub-agents at work on each card.
+
 ## [0.4.0] - 2026-12-22
 
 Made with Herdr 0.1.21 on macOS.

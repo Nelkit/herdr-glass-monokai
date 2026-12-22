@@ -68,15 +68,22 @@ export const DEFAULT_COLOR = PALETTE[0][0];
 export const colorFill = color => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)
   ? color : MONO[color ?? DEFAULT_COLOR] ?? MONO[DEFAULT_COLOR];
 
+// Sub-agents that run inside their agent's own process: no terminal, only a label
+// "glass.sub.<id>=<name>" written by the hooks in integrations/subagents.
+export const inside = owner => Object.entries(owner?.labels ?? {})
+  .filter(([key, name]) => key.startsWith("glass.sub.") && name)
+  .map(([key, name]) => ({ address: `${owner.address}#${key}`, owner: owner.address, name, status: "working" }));
+
 // The agents a person started, each with its live helpers. One whose helper waits for an answer waits too.
 export function overview() {
   const all = agents(), listed = new Map(all.map(a => [a.address, a.status])), families = new Map();
-  for (const k of terminals()) {
+  const live = terminals(), byAddress = new Map(live.map(k => [k.address, k]));
+  for (const k of live) {
     if (!k.parent || k.state !== "live") continue;
     if (!families.has(k.parent)) families.set(k.parent, []);
     families.get(k.parent).push(k);
   }
-  const under = parent => (families.get(parent) ?? []).flatMap(k => [k, ...under(k.address)]);
+  const under = parent => [...(families.get(parent) ?? []).flatMap(k => [k, ...under(k.address)]), ...inside(byAddress.get(parent))];
   const nested = new Set(all.flatMap(a => under(a.address).map(k => k.address)));
   const list = all.filter(a => !nested.has(a.address)).map(agent => {
     const helpers = under(agent.address);

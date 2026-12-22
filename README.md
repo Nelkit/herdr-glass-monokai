@@ -126,6 +126,26 @@ The layout works without any. To add these, merge them into `~/.config/herdr-app
 
 ---
 
+## 🌿 Sub-agent branches
+
+Helpers that an agent starts in their own terminal show under it without any setup. Sub-agents that run inside the agent's process need one of these, and need `jq` for the hook. Start the agent from a Herdr terminal; clicking a sub-agent goes to its agent.
+
+**Claude Code and Codex** share one hook script:
+
+```sh
+cp glass-monokai/integrations/subagents/glass-subagents.sh ~/.config/herdr-app/
+```
+
+Then merge the `hooks` from `glass-monokai/integrations/subagents/hooks.json` into `~/.claude/settings.json` (Claude Code) or `~/.codex/hooks.json` (Codex, which asks you to trust them with `/hooks`). Codex support is untested.
+
+**Pi**, for its `subagent` tool extension:
+
+```sh
+cp glass-monokai/integrations/subagents/glass-subagents.ts ~/.pi/agent/extensions/
+```
+
+---
+
 ## 🚦 Run and stop
 
 Start and stop a project's services from the tab bar. The control appears only when the workspace's folder has a launch file.
