@@ -1,25 +1,60 @@
 # Glass Monokai
 
+![Herdr](https://img.shields.io/badge/Herdr-0.1.21-b491ff?style=flat)
+![Type](https://img.shields.io/badge/type-layout-66d9ef?style=flat)
+![Tested on](https://img.shields.io/badge/tested%20on-macOS-a6e22e?style=flat)
+![License](https://img.shields.io/badge/license-Apache--2.0-ff4f8b?style=flat)
+
 A translucent [Herdr](https://herdr.dev) layout in Monokai colors. Every area is its own rounded box, and every workspace is a colored card with its agents and worktrees inside.
 
 ![Glass Monokai](glass-monokai/preview.png)
 
-- **Workspaces as cards.** Each has its color, its current branch, and its agents. With worktrees, they get their own list under the agents.
-- **Agents overview.** One button opens a board: Needs you, Working, Done, Idle.
+---
+
+## 📑 Table of Contents
+
+- [Overview](#-overview)
+- [Installation](#-installation)
+- [Usage](#-usage)
+- [Permissions](#-what-the-mods-run)
+- [Known limitations](#%EF%B8%8F-known-limitations)
+- [Credits](#-credits)
+- [License](#-license)
+
+---
+
+## 🧭 Overview
+
+- **Workspaces as cards.** Each has its color, its current branch and its agents. Worktrees get their own list under the agents.
+- **Agents overview.** One button opens a board: Needs you, Working, Done, Idle, plus a Terminals tab.
 - **Side panel.** Files with search and Git marks, Changes with diffs and commit, and Usage with your Claude Code and Codex limits.
 - **Markdown viewer.** Opens beside the terminal as Preview, Split or Code.
 
-Made with Herdr 0.1.21 on macOS. Not tested on Windows or Linux.
+The full description of every region and behavior is in [`RECIPE.md`](glass-monokai/RECIPE.md), the brief an agent can use to rebuild the layout from scratch.
 
-## Install
+---
 
-Ask your agent in Herdr:
+## 🚀 Installation
+
+### Before you start
+
+| Requirement | Why |
+| --- | --- |
+| [Herdr](https://herdr.dev) (made with 0.1.21) | Runs the layout |
+| `git` | Branches, file status, diffs and commit |
+| `jq` | Only for the Usage panel |
+
+### Ask your agent
+
+In Herdr, paste this to your agent:
 
 ```text
 Read ~/.config/herdr-app/AGENTS.md, then add this layout: github.com/Nelkit/herdr-glass-monokai/tree/main/glass-monokai
 ```
 
-Or by hand (`cp -n` never overwrites your files):
+### Or by hand
+
+`cp -n` never overwrites your files.
 
 ```sh
 git clone https://github.com/Nelkit/herdr-glass-monokai
@@ -29,11 +64,17 @@ cp -Rn mods/gm-* ~/.config/herdr-app/mods/
 herdr-app do layout.switch --name glass-monokai
 ```
 
-`ctrl-shift-l` switches back to your other layouts. To remove it, switch to another layout and delete `layouts/glass-monokai.json` and the `mods/gm-*` folders.
+### Switch back or remove
 
-## Usage panel
+`ctrl-shift-l` switches back to your other layouts. To remove Glass Monokai, switch to another layout and delete `layouts/glass-monokai.json` and the `mods/gm-*` folders in `~/.config/herdr-app`.
 
-It needs `jq`. Codex works without setup: its limits are read from the session logs in `~/.codex/sessions`.
+---
+
+## 💻 Usage
+
+### Usage panel
+
+Codex works without setup: its limits are read from the session logs in `~/.codex/sessions`.
 
 Claude Code only gives its limits to a [statusline](https://code.claude.com/docs/en/statusline) script, so yours has to save them. Add this near the top of the script, right after it reads its input with `input=$(cat)`:
 
@@ -48,7 +89,7 @@ fi
 
 Without it, the Claude card says "No data". Everything else works.
 
-## Optional keys
+### Optional keys
 
 The layout works without any. To add these, merge them into `~/.config/herdr-app/keys.json`:
 
@@ -63,18 +104,31 @@ The layout works without any. To add these, merge them into `~/.config/herdr-app
 
 `cmd-e` shows or hides the side panel. `cmd-x` closes the tab after asking.
 
-## What the mods run
+---
+
+## 🔐 What the mods run
 
 Mods are code, so here is what these do on your computer:
 
-- **Programs:** `git` (status, diffs, branches, and `add` and `commit` when you press Commit), `hc`, and small `sh`, `find`, `grep` and `base64` calls to list and preview files.
+- **Programs:** `git` (status, diffs, branches, and `add` and `commit` when you press Commit), `hc`, `jq`, and `sh`, `find`, `grep` and `base64` calls to list, count and preview files. Web links open with `open`, `xdg-open` or `explorer`. On Windows, Files lists folders with `powershell`.
 - **Files they read outside their folders:** the folders of your workspaces, `~/.claude/usage.json` and `~/.codex/sessions`.
 - **Files they write:** image previews, in Herdr's own `data/` folder.
-- **Network:** no requests of their own. Workspaces on other machines go through Herdr, and web links in Markdown open in your browser.
+- **Network:** no requests of their own. Workspaces on other machines go through Herdr.
 
-**Commit** stages and commits every change in the repository, not a selection.
+> [!WARNING]
+> **Commit** runs `git add -A` and then `git commit`: it takes every change in the repository, not a selection.
 
-## Credits
+---
+
+## ⚠️ Known Limitations
+
+- **macOS only, so far.** Not tested on Windows or Linux. Usage and the viewer's pictures need `sh`, so they won't work on plain Windows.
+- **Other machines.** The Markdown viewer re-reads its file every 5 seconds and doesn't show pictures.
+- **Sizes.** Files shows up to 500 entries per folder and 5,000 in all, search returns up to 200 results, and the viewer reads up to 2,000,000 characters.
+
+---
+
+## 🙌 Credits
 
 - [Herdr](https://github.com/herdrdev/herdr-app) (Apache-2.0): most mods started from the ones it ships.
 - [Huntaway](https://github.com/Hon-Lu/herdr-threads/tree/main/herdr-huntaway) by Hon-Lu (Apache-2.0): inspiration for the Markdown viewer and the file explorer.
@@ -83,6 +137,8 @@ Mods are code, so here is what these do on your computer:
 - Monokai was created by [Wimer Hazenberg](https://monokai.pro/history) in 2006. This layout is not affiliated with or endorsed by Monokai or Monokai Pro.
 - Icons from [Lucide](https://lucide.dev) (ISC).
 
-## License
+---
+
+## 📄 License
 
 [Apache-2.0](LICENSE). [NOTICE](NOTICE) lists what comes from where.
