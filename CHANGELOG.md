@@ -2,7 +2,9 @@
 
 All notable changes to Glass Monokai. Versions follow [Semantic Versioning](https://semver.org): while the layout is on `0.x`, a change that breaks an existing install raises the middle number.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-22
+
+Made with Herdr 0.1.21 on macOS.
 
 ### Added
 
@@ -13,6 +15,7 @@ All notable changes to Glass Monokai. Versions follow [Semantic Versioning](http
 - Workspaces are ordered by recent work, from their agents and their git changes, unless you pick another order.
 - The sidebar button moved to the Workspaces heading, and New space sits beside its title.
 - The Agents button has a bot icon.
+- A larger Herdr logo and search field.
 - The folded sidebar keeps the Agents button and lists workspaces as the open one does: same order, folders and folded worktrees.
 - A workspace's folder is drawn open while it shows its agents or worktrees.
 
@@ -52,6 +55,7 @@ Made with Herdr 0.1.21 on macOS.
 
 - First release of the Glass Monokai layout.
 
+[0.4.0]: https://github.com/Nelkit/herdr-glass-monokai/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Nelkit/herdr-glass-monokai/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Nelkit/herdr-glass-monokai/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Nelkit/herdr-glass-monokai/releases/tag/v0.1.0

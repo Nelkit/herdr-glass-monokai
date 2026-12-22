@@ -82,7 +82,7 @@ cp glass-monokai/layouts/glass-monokai.json ~/.config/herdr-app/layouts/
 cp -R glass-monokai/mods/gm-* ~/.config/herdr-app/mods/
 ```
 
-To stay on one version, replace `git switch main && git pull` with `git fetch --tags && git checkout v0.3.0`.
+To stay on one version, replace `git switch main && git pull` with `git fetch --tags && git checkout v0.4.0`.
 
 ### Switch back or remove
 
