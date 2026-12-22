@@ -1,6 +1,6 @@
 # Glass Monokai
 
-A translucent dark window where every area is its own rounded box. On the left, each workspace is a card in its own Monokai color with its agents and worktrees inside. On the right, a panel shows Files, Changes or Usage. Markdown files open beside the terminal, and an Agents button opens a board of every agent by state.
+A translucent dark window where every area is its own rounded box. On the left, each workspace is a card in its own Monokai color with its agents and worktrees inside. On the right, a panel shows Files, Changes or Usage. Markdown files open beside the terminal, and an Agents button opens a board of every agent by state. A project with a launch file, its own or VS Code's, gets Run and stop at the right of the tabs.
 
 ![Glass Monokai](preview.png)
 
