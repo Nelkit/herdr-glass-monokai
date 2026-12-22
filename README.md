@@ -16,6 +16,7 @@ A translucent [Herdr](https://herdr.dev) layout in Monokai colors. Every area is
 - [Overview](#-overview)
 - [Installation](#-installation)
 - [Usage](#-usage)
+- [Run and stop](#-run-and-stop)
 - [Permissions](#-what-the-mods-run)
 - [Known limitations](#%EF%B8%8F-known-limitations)
 - [Credits](#-credits)
@@ -28,6 +29,7 @@ A translucent [Herdr](https://herdr.dev) layout in Monokai colors. Every area is
 - **Workspaces as cards.** Each has its color, its current branch and its agents. Worktrees get their own list under the agents.
 - **Agents overview.** One button opens a board: Needs you, Working, Done, Idle, plus a Terminals tab.
 - **Side panel.** Files with search and Git marks, Changes with diffs and commit, and Usage with your Claude Code and Codex limits.
+- **Run and stop.** A project with a launch file gets a control at the right of the tabs. [How it works](#-run-and-stop).
 - **Markdown viewer and editor.** Opens beside the terminal as Preview, Split or Code, with badges and pictures, Monokai code blocks, a larger view of any picture, and Edit and Save. Pictures clicked in Files open in the same pane.
 
 The full description of every region and behavior is in [`RECIPE.md`](glass-monokai/RECIPE.md), the brief an agent can use to rebuild the layout from scratch.
@@ -123,10 +125,64 @@ The layout works without any. To add these, merge them into `~/.config/herdr-app
 
 ---
 
+## 🚦 Run and stop
+
+Start and stop a project's services from the tab bar. The control appears only when the workspace's folder has a launch file.
+
+### Add a launch file
+
+Create `.herdr/launch.json` in the project. Comments and trailing commas are fine.
+
+```jsonc
+{
+  "configurations": [
+    { "name": "Backend", "command": "uv run fastapi dev", "cwd": "backend", "env": { "PORT": "8000" } },
+    { "name": "Frontend", "command": "pnpm dev", "cwd": "frontend" },
+    { "name": "Worker", "command": "python3 worker.py", "envFile": ".env" }
+  ]
+}
+```
+
+| Field | Required | What it does |
+| --- | --- | --- |
+| `name` | Yes | Shown in the list and on the pane. A repeated name is ignored |
+| `command` | Yes | Any shell command |
+| `cwd` | No | Where it runs, absolute or from the project's folder. Default: the project's folder |
+| `env` | No | Variables for this service |
+| `envFile` | No | A file of variables, relative to `cwd`. It is read as a shell script, so quote values with spaces |
+
+`${workspaceFolder}` and `${workspaceRoot}` stand for the project's folder.
+
+### How it works
+
+- **The control.** It shows a service's name, with the icon of its tool, and a play button that becomes stop while the service runs.
+- **Several services.** Click the name to open the list: pick the service the button acts on, play or stop each one, or use **Run all** and **Stop all**. A badge counts those running.
+- **Where they run.** The first service opens a `Run` tab, and the next ones split it to the right. Each runs in your shell, so tools set up in its profile are found.
+- **Stop** ends the service and closes its pane.
+- **A command that ends by itself** leaves its output, its exit code and a shell in the pane. Running it again replaces that pane.
+- **Edits to the file** are picked up within a few seconds, and running services stay tracked after the mods reload.
+
+### Projects that use VS Code
+
+Without `.herdr/launch.json`, the project's `.vscode/launch.json` is read, so most projects need no new file. When both exist, only `.herdr/launch.json` is used.
+
+| Configuration | What runs |
+| --- | --- |
+| Any with a `command` | That command |
+| `node`, `pwa-node` | `runtimeExecutable` (default `node`), `runtimeArgs`, `program`, `args` |
+| `python`, `debugpy` | `program` or `module` with `args`, using `python`, else `.venv/bin/python` in `cwd`, else `python3` |
+| `go` | `go run` with `program` and `args` |
+| `attach`, browsers and other types | Listed as **Editor only** |
+
+Services run **without the debugger**, so breakpoints don't stop them. `preLaunchTask` and `compounds` are ignored: start a build or watcher as its own service. Configurations that use variables only the editor knows, such as `${file}` or `${input:…}`, show as **Editor only**.
+
+---
+
 ## 🔐 What the mods run
 
 Mods are code, so here is what these do on your computer:
 
+- **Your project's commands:** when you press Run, and only then, the commands of its launch file run in your shell. Read them before running a project you don't trust.
 - **Programs:** `git` (status, diffs, branches, and `add` and `commit` when you press Commit), `hc`, `jq`, and `sh`, `find`, `grep` and `base64` calls to list, count and preview files. The Markdown viewer uses `curl` to fetch web pictures. Web links open with `open`, `xdg-open` or `explorer`. On Windows, Files lists folders with `powershell`.
 - **Files they read outside their folders:** the folders of your workspaces, `~/.claude/usage.json` and `~/.codex/sessions`.
 - **Files they write:** image previews, in Herdr's own `data/` folder, and the Markdown file you edit when you press Save.
@@ -139,10 +195,7 @@ Mods are code, so here is what these do on your computer:
 
 ## ⚠️ Known Limitations
 
-- **macOS only, so far.** Not tested on Windows or Linux. Usage and the viewer's pictures need `sh`, so they won't work on plain Windows.
-- **Other machines.** The Markdown viewer re-reads its file every 5 seconds, shows web pictures only, and can't edit.
-- **Unsaved edits.** Closing the viewer's pane discards them without asking.
-- **Sizes.** Files shows up to 500 entries per folder and 5,000 in all, search returns up to 200 results, and the viewer reads up to 2,000,000 characters.
+- **Tested on macOS only.** Run and stop, Usage and the viewer's pictures need `sh`, so they won't work on plain Windows.
 
 ---
 

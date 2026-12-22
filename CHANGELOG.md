@@ -2,6 +2,12 @@
 
 All notable changes to Glass Monokai. Versions follow [Semantic Versioning](https://semver.org): while the layout is on `0.x`, a change that breaks an existing install raises the middle number.
 
+## [Unreleased]
+
+### Added
+
+- Run and stop a project's services from the tab bar, read from `.herdr/launch.json` or `.vscode/launch.json`.
+
 ## [0.2.0] - 2026-12-22
 
 Made with Herdr 0.1.21 on macOS.

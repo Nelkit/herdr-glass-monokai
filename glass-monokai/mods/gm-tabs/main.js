@@ -2,6 +2,8 @@
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings, nextCommand } from "herdr";
+import { activeProject, drain, readProject } from "./launch.js";
+import { renderServices, runControl } from "./launch-ui.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
 
@@ -81,6 +83,12 @@ export default class Tabs extends View {
       this.menu.focus.focus();
       return;
     }
+    // Opened as the popup listing the project's services.
+    if (props()?.launch) {
+      this.services = { project: props().launch };
+      this.loadLaunch(cx);
+      return;
+    }
     // part "tabs": the tab strip; part "panels": the Files / Changes / Usage buttons in their own box.
     this.part = props()?.part ?? "tabs";
     // Key binding "gm-tabs.close_tab" (keys.json): confirm, then close the active tab.
@@ -92,12 +100,34 @@ export default class Tabs extends View {
         if (tab) confirmCloseTab(tab.id);
       }
     });
+    // The run control: the active project's launch file, looked at again now and then.
+    if (this.part !== "panels" && !checking()) {
+      this.launcher = {};
+      this.loadLaunch(cx);
+      cx.timer.every(3000, cx => { if (window()?.visible !== false) this.loadLaunch(cx); });
+      cx.timer.every(500, () => { drain(this.launcher); });
+    }
     this.pressed = null;
     this.scroll = ScrollHandle.new();
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     this.shown = [];
     this.widths = new Map();
     this.edges = { left: [], right: [] };
+  }
+
+  loadLaunch(cx) {
+    const project = this.services?.project ?? activeProject(), at = JSON.stringify(project);
+    if (!project) { if (this.launch) { this.launch = null; cx.notify(); } return; }
+    // Another project: drop the old control at once.
+    if (at !== this.launchAt) { this.launchAt = at; this.launch = null; cx.notify(); }
+    cx.spawn(async cx => {
+      const found = await readProject(project);
+      if (at !== this.launchAt) return;
+      const next = found && { ...found, project };
+      if (JSON.stringify(next) === JSON.stringify(this.launch)) return;
+      this.launch = next;
+      cx.notify();
+    });
   }
 
   // The scroll position only settles after layout: look once things have moved.
@@ -272,6 +302,7 @@ export default class Tabs extends View {
   render(cx) {
     const t = theme();
     if (this.menu) return this.renderMenu(t);
+    if (this.services) return renderServices(this.services.project, this.launch, t);
     const space = spaces().find(p => p.active);
     if (this.part === "panels") return this.renderPanels(t, space, cx);
     const shown = space?.tabs ?? [];
@@ -300,9 +331,13 @@ export default class Tabs extends View {
     const compact = rowWidth - Math.max(6, lightsPadding) - 12 - captions - restore - 28 < 90;
     // 6: the same space a tab has above and below it in the 46 px box.
     const left = Math.max(compact ? 4 : 6, lightsPadding);
-    const right = compact ? 4 : 12;
+    // The run control sits as far from the edge as it does from the top and bottom (6 in the 46 px box).
+    const right = compact ? 4 : this.launch ? 6 : 12;
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
-    const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
+    // The run control keeps its place: the tabs scroll in what it leaves.
+    if (this.launcher && JSON.stringify(activeProject()) !== this.launchAt) this.loadLaunch(cx);
+    const control = runControl(this.launch, t, TAB_HEIGHT), runWidth = control ? (this.runWidth ?? 190) + 8 : 0;
+    const tabRoom = rowWidth - left - right - restore - captionWidth - 28 - runWidth;
     // Keep room for the active tab before giving any of it to the panels.
     const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0);
     const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes").length * 32;
@@ -372,7 +407,7 @@ export default class Tabs extends View {
       this.measuring = null;
       this.edges = { left: [], right: [] };
     }
-    const shape = `${[...ids]}|${selected}|${this.rowWidth}`;
+    const shape = `${[...ids]}|${selected}|${this.rowWidth}|${runWidth}`;
     if (shape !== this.shape) { this.shape = shape; this.measure(cx); }
     const hiddenLeft = this.edges.left.filter(id => ids.has(id)), hiddenRight = this.edges.right.filter(id => ids.has(id));
     // How many tabs are off that side; a click lists them.
@@ -422,6 +457,9 @@ export default class Tabs extends View {
       .child(div().h(TAB_HEIGHT).self_center().flex_none().flex().items_center()
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
+      .when(Boolean(control), el => el.child(h_flex().h(TAB_HEIGHT).self_center().flex_none().items_center().ml(8)
+        .on_size_change(({ width }, cx) => { const next = width / settings().zoom; if (next !== this.runWidth) { this.runWidth = next; cx.notify(); } })
+        .child(control)))
       .child(h_flex().h(TAB_HEIGHT).self_center().flex_none().items_center()
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))

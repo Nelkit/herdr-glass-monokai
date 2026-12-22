@@ -46,6 +46,7 @@ The window is blurred, tinted `#101114f2`, with 10px of padding and 10px between
 - **Sidebar button:** folds the sidebar to a rail of icons, or hides it, as the layout's "Sidebar button" option says.
 - **Agents button:** opens the Overview, a dialog up to 1240 × 580 with four columns (Needs you, Working, Done, Idle) and a Terminals tab for everything that isn't an agent. Click a card to go there.
 - **Tabs:** click to select, double-click to rename, drag to move, scroll to switch. Closing one asks first.
+- **Run control:** when the workspace folder has `.herdr/launch.json` (or else `.vscode/launch.json`), a pill sits at the right of the tabs, which scroll in the room left. It is a split button, 32px high with 9px corners: the tool's icon (from `icons/`, by the command's first known word) and the service's name, a divider, and a `#8EC174` play that becomes a `#F62634` stop while it runs. With several services the name part has a chevron and a `#8EC174` badge counting those running, and opens a 260px list drawn like the layout's boxes (`frame: "none"`): click a name to pick it, or its own play/stop; below, the file read, Run all and Stop all. Services run in panes split to the right in a tab named `Run`. Stop ends the process and closes its pane; a command that ends by itself leaves its output and a shell. Nothing runs without a click.
 - **Panel buttons:** one panel at a time; pressing the open one closes it. Each workspace remembers its own.
 - **Markdown:** the README button or a `.md` file in Files opens a viewer pane on the right, one per tab, with Preview, Split and Code. It updates when the file changes. A picture (PNG, JPEG, GIF, WebP, BMP, SVG) clicked in Files opens in the same pane, fitted, without the Preview, Split and Code switch; on another machine it previews inside the panel. Other files preview inside the panel.
 - **Pictures and code:** lines that hold only pictures become a wrapping row (badges, screenshots). Fenced blocks sit on `#272822` in Monokai colors. A click on a picture opens it in a dialog at 90% of the window, fitted; another click shows its real size. A picture that links somewhere else follows the link.
@@ -80,7 +81,7 @@ It has its own colors: `theme` is `graphite` and `colors` replaces every one of 
 | Mod | Draws | Started from |
 | --- | --- | --- |
 | `gm-sidebar` | the left column | `sheet-side`, `spaces` |
-| `gm-tabs` | tabs and panel buttons | `sheet-tabs` |
+| `gm-tabs` | tabs, the run control and panel buttons | `sheet-tabs` |
 | `gm-pane` | pane headers and the viewer's header | `sheet-pane` |
 | `gm-files`, `gm-changes` | the panels | `files`, `changes` |
 | `gm-status` | the status bar | `workspace-status` |
@@ -96,6 +97,10 @@ It has its own colors: `theme` is `graphite` and `colors` replaces every one of 
 
 ## Watch out
 
+- **Running services are read from terminal labels** (`glass.launch`, `glass.state`), which each sets on itself with `hc label`, so they survive a mod reload.
+- **`hc run` puts each terminal in its own tab**, so panes are made with `pane.split`, one at a time.
+- **The shell runs with `+m`**, or zsh complains about the terminal's process group when the command ends.
+- **The launch file is read every 3 seconds**; the run control needs `sh`.
 - **Claude's usage needs a step outside Herdr.** Claude Code gives its limits only to a statusline script, which has to write `~/.claude/usage.json` as `{ updated_at, five_hour, seven_day }`, the last two with `used_percentage` and `resets_at` in epoch seconds. Without it the Claude card says "No data".
 - **A mod can't import another mod's files.** `open.js` is the same in `gm-md`, `gm-pane`, `gm-files` and `gm-changes`; `overview.js` in `gm-agents`, `gm-sidebar` and `gm-status`; `sidebar.js` in `gm-sidebar` and `gm-tabs`. Change every copy together.
 - **Renaming a mod** means renaming its `mods/gm-…/` paths and the `mod` names in the layout and in `openOverlay` calls.
@@ -116,6 +121,7 @@ It has its own colors: `theme` is `graphite` and `colors` replaces every one of 
 - A workspace with agents is a colored card with its branch; one with worktrees shows both subtitles, one without shows neither.
 - An agent that asks something gets its "Needs you" pill, and the Agents button and the status bar count it.
 - The Agents button opens the Overview and a card takes you to its agent.
+- A project with two services in `.herdr/launch.json` runs them side by side in a `Run` tab, the badge counts them, and Stop leaves no process behind.
 - Files, Changes and Usage open one at a time, and pressing the open one closes it.
 - The README button opens the viewer, and Preview, Split and Code change it.
 - Badges show as pictures, a fenced block is in Monokai, and a click on a screenshot enlarges it.
