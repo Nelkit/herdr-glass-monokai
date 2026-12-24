@@ -10,6 +10,8 @@ import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarM
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
 const TAB_HEIGHT = 32;
+const CRAMPED = 200; // room for tabs below this: both arrows would leave none for a tab
+const COUNTER_ROOM = 50; // the single hidden-tabs counter and its margins
 const PANELS = {
   files: { label: "Files", icon: "mods/files/file.svg" },
   changes: { label: "Changes", icon: "mods/changes/changes.svg" },
@@ -149,7 +151,9 @@ export default class Tabs extends View {
   hidden() {
     const off = this.scroll.offset().x, view = this.scroll.viewport_size().width;
     const left = [], right = [];
-    if (view <= 0) return { left, right };
+    // No room at all says nothing about what is hidden: emptying the list here would
+    // remove the counter, give the strip room, bring the counter back, and so on.
+    if (view <= 0) return this.edges;
     let x = 0;
     for (const { id } of this.shown) {
       const w = this.widths.get(id);
@@ -339,7 +343,12 @@ export default class Tabs extends View {
     // The run control keeps its place: the tabs scroll in what it leaves.
     // Never show one project's control under another while its own is still loading.
     const launch = JSON.stringify(activeProject()) === this.launchAt ? this.launch : null;
-    const control = runControl(launch, t, TAB_HEIGHT), runWidth = control ? (this.runWidth ?? 190) + 8 : 0;
+    // Too narrow for both arrows and a tab: one counter and a run control without its name.
+    // Decided from the window and the full control's width, never from what this choice draws.
+    const fullRunWidth = runControl(launch, t, TAB_HEIGHT) ? (this.fullRunWidth ?? 190) + 8 : 0;
+    const cramped = rowWidth - Math.max(6, lightsPadding) - 6 - restore - captionWidth - 28 - fullRunWidth < CRAMPED;
+    const control = runControl(launch, t, TAB_HEIGHT, cramped);
+    const runWidth = control ? ((cramped ? this.smallRunWidth ?? 100 : this.fullRunWidth ?? 190)) + 8 : 0;
     // The run control sits as far from the edge as it does from the top and bottom (6 in the 46 px box).
     const right = compact ? 4 : control ? 6 : 12;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28 - runWidth;
@@ -348,7 +357,8 @@ export default class Tabs extends View {
     const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes").length * 32;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
-    const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
+    const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0)
+      - (cramped && shown.length > 1 ? COUNTER_ROOM : 0);
     const narrowTab = tabWidth < 145;
 
     const stop = (_e, cx) => cx.stop_propagation();
@@ -412,17 +422,18 @@ export default class Tabs extends View {
       this.measuring = null;
       this.edges = { left: [], right: [] };
     }
-    const shape = `${[...ids]}|${selected}|${this.rowWidth}|${runWidth}`;
+    const shape = `${[...ids]}|${selected}|${this.rowWidth}|${runWidth}|${cramped}`;
     if (shape !== this.shape) { this.shape = shape; this.measure(cx); }
     const hiddenLeft = this.edges.left.filter(id => ids.has(id)), hiddenRight = this.edges.right.filter(id => ids.has(id));
-    // How many tabs are off that side; a click lists them.
-    const more = (side, hidden) => div().h(TAB_HEIGHT).self_center().flex_none().flex().items_center().when(side === "left", el => el.mr(4)).when(side === "right", el => el.ml(4).mr(6))
+    const hiddenAll = [...hiddenLeft, ...hiddenRight];
+    // How many tabs are off that side ("all": both, when cramped); a click lists them.
+    const more = (side, hidden) => div().h(TAB_HEIGHT).self_center().flex_none().flex().items_center().when(side === "left", el => el.mr(4)).when(side !== "left", el => el.ml(4).mr(6))
       .child(h_flex().id(`more-${side}`).h(22).px(7).items_center().rounded(11).text_size(11.5).font_medium()
         .bg(t.raised).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
         .accessibility_label(`${hidden.length} more tabs`).tooltip(`${hidden.length} more`)
         .on_mouse_down("left", stop).on_click(() => openOverlay({ mod: "gm-tabs", kind: "popup", width: 220,
           height: Math.min(310, hidden.length * 31 + 10), props: { hidden } }))
-        .child(side === "left" ? `‹ ${hidden.length}` : `${hidden.length} ›`));
+        .child(side === "left" ? `‹ ${hidden.length}` : side === "right" ? `${hidden.length} ›` : `${hidden.length} ▾`));
     const rect = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
     const fade = side => div().absolute().top(0).h_full().w(36).when(side === "left", el => el.left(0)).when(side === "right", el => el.right(0))
       .child(globalThis.window.paint_path(rect, Background.linear_gradient(side === "left" ? 270 : 90, `${t.chrome}00`, t.chrome)).absolute().top(0).left(0).size_full());
@@ -451,19 +462,23 @@ export default class Tabs extends View {
           .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).focus(s => s.bg(t.selected))
           .accessibility_label("Show sidebar").tooltip("Show sidebar").on_mouse_down("left", stop)
           .on_click(toggleSidebar).child(svg("mods/workspace-chrome/sidebar.svg").size(15)))))
-      .when(hiddenLeft.length > 0, el => el.child(more("left", hiddenLeft)))
+      .when(!cramped && hiddenLeft.length > 0, el => el.child(more("left", hiddenLeft)))
       .child(div().relative().flex_initial().min_w(0).h_full()
         .child(h_flex().id("tab-scroll").h_full().items_center().overflow_x_scroll().track_scroll(this.scroll)
           .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } this.measure(cx); })
           .children(shown.map(item)))
-        .when(hiddenLeft.length > 0, el => el.child(fade("left")))
-        .when(hiddenRight.length > 0, el => el.child(fade("right"))))
-      .when(hiddenRight.length > 0, el => el.child(more("right", hiddenRight)))
+        .when(!cramped && hiddenLeft.length > 0, el => el.child(fade("left")))
+        .when(!cramped && hiddenRight.length > 0, el => el.child(fade("right"))))
+      .when(!cramped && hiddenRight.length > 0, el => el.child(more("right", hiddenRight)))
+      .when(cramped && hiddenAll.length > 0, el => el.child(more("all", hiddenAll)))
       .child(div().h(TAB_HEIGHT).self_center().flex_none().flex().items_center()
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
       .when(Boolean(control), el => el.child(h_flex().h(TAB_HEIGHT).self_center().flex_none().items_center().ml(8)
-        .on_size_change(({ width }, cx) => { const next = width / settings().zoom; if (next !== this.runWidth) { this.runWidth = next; cx.notify(); } })
+        .on_size_change(({ width }, cx) => {
+          const next = width / settings().zoom, key = cramped ? "smallRunWidth" : "fullRunWidth";
+          if (next !== this[key]) { this[key] = next; cx.notify(); }
+        })
         .child(control)))
       .child(h_flex().h(TAB_HEIGHT).self_center().flex_none().items_center()
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
