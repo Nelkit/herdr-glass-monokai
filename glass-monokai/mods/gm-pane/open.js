@@ -1,6 +1,6 @@
 // Opening Markdown files and pictures beside the terminals. One viewer per tab: `gm-md.tabs` maps a tab to the
 // file it shows, so Files, the pane headers and the viewer all agree on it.
-// A mod can't import another mod's files: gm-pane, gm-files and gm-changes carry this same file. Change all four together.
+// A mod can't import another mod's files: gm-pane, gm-files, gm-changes and gm-tabs carry this same file. Change all five together.
 import { panes, run, setShared, shared } from "herdr";
 
 const TABS = "gm-md.tabs", MODE = "gm-md.mode";

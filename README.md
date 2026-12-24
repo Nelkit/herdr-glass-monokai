@@ -92,6 +92,15 @@ To make `cmd-x` ask first, add this to `~/.config/herdr-app/keys.json`:
 "layout:glass-monokai": { "cmd-x": "gm-tabs.close_tab" }
 ```
 
+### Command palette
+
+The command palette (`cmd-t`) has these entries from this layout:
+
+- **Open project in Finder** opens the current space's folder. On Windows and Linux it opens the system's file manager.
+- **Show Agents Board** opens the same board as the sidebar's Agents button.
+- **Toggle Files Panel**, **Toggle Changes Panel** and **Toggle Usage Panel** work as the panel buttons.
+- **Open Project README** opens the space's `README.md` in the Markdown viewer, beside the active terminal.
+
 ### Switch back or remove
 
 `ctrl-shift-l` switches back to your other layouts. To remove Glass Monokai, switch to another layout and delete `layouts/glass-monokai.json` and the `mods/gm-*` folders in `~/.config/herdr-app`.

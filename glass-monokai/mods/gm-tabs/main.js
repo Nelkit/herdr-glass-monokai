@@ -1,7 +1,8 @@
 // Modified from Herdr's shipped "sheet-tabs" mod (Apache-2.0). See NOTICE.
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings, nextCommand } from "herdr";
+import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings, nextCommand, exec, notify, readTextFile } from "herdr";
+import { openDoc } from "./open.js";
 import { activeProject, drain, readProject } from "./launch.js";
 import { renderServices, runControl } from "./launch-ui.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
@@ -77,6 +78,35 @@ function confirmCloseTab(id) {
   });
 }
 
+// The Agents board, sized as the sidebar's Agents button opens it.
+function openAgentsBoard({ width, height }) {
+  openOverlay({ mod: "gm-agents", kind: "dialog", frame: "none",
+    width: Math.min(1240, width - 48), height: Math.min(580, height - 48) });
+}
+
+// The project's README in the Markdown viewer, beside the active tab's terminal.
+async function openReadme() {
+  const project = activeProject(), tab = spaces().find(s => s.active)?.tabs.find(t => t.active);
+  if (!project || !tab) return notify({ title: "No project folder", body: "This space has no folder.", level: "warning" });
+  const file = `${project.root}/README.md`;
+  const found = await readTextFile(file, { on: project.on }).then(() => true, () => false);
+  if (!found) return notify({ title: "No README.md", body: project.root, level: "warning" });
+  const inTab = panes().filter(p => p.tab === tab.id && p.mod !== "gm-md");
+  openDoc({ tab: tab.id, pane: (inTab.find(p => p.focused) ?? inTab[0])?.pane, file, on: project.on, cwd: project.root });
+}
+
+// Shows the active space's folder in the system's file manager.
+async function revealProject() {
+  const project = activeProject();
+  if (!project) return notify({ title: "No project folder", body: "This space has no folder.", level: "warning" });
+  if (project.on) return notify({ title: "Project is on another machine", body: `${project.on}: ${project.root}`, level: "warning" });
+  const platform = window()?.platform;
+  const opener = platform === "windows" ? "explorer" : platform === "macos" ? "open" : "xdg-open";
+  const result = await exec(opener, [project.root]).catch(error => ({ code: 1, stderr: String(error) }));
+  // explorer exits with 1 even when it opens the folder.
+  if (result.code !== 0 && opener !== "explorer") notify({ title: "Could not open the folder", body: result.stderr || project.root, level: "error" });
+}
+
 export default class Tabs extends View {
   init(_props, cx) {
     // Opened as the popup listing tabs scrolled out of view.
@@ -93,10 +123,14 @@ export default class Tabs extends View {
     }
     // part "tabs": the tab strip; part "panels": the Files / Changes / Usage buttons in their own box.
     this.part = props()?.part ?? "tabs";
-    // Key binding "gm-tabs.close_tab" (keys.json): confirm, then close the active tab.
-    if (this.part !== "panels") cx.spawn(async () => {
+    // Commands: "close_tab" (keys.json) confirms first; the rest come from the command palette (mod.json).
+    if (this.part !== "panels") cx.spawn(async cx => {
       for (;;) {
         const command = await nextCommand();
+        if (command === "reveal_project") await revealProject();
+        if (command === "open_readme") await openReadme();
+        if (command.startsWith("toggle_")) this.togglePanel(command.slice("toggle_".length), cx);
+        if (command === "show_agents" && this.viewport) openAgentsBoard(this.viewport);
         if (command !== "close_tab") continue;
         const tab = spaces().find(sp => sp.active)?.tabs.find(t => t.active);
         if (tab) confirmCloseTab(tab.id);
@@ -191,6 +225,13 @@ export default class Tabs extends View {
   choosePanel(space, value, cx) {
     if (space) this.savePanel(space.id, value);
     this.showPanel(value, cx);
+  }
+
+  // As a press on that panel's button: opens it, or closes it when it's the one shown.
+  togglePanel(id, cx) {
+    const root = layout(), panel = findNode(root, "panel"), body = findNode(root, "panel-body");
+    if (!panel || !PANELS[id]) return;
+    this.choosePanel(spaces().find(s => s.active), shownPanel(panel, body) === id ? null : id, cx);
   }
 
   syncSidebar(sidebar) {
@@ -313,6 +354,9 @@ export default class Tabs extends View {
     if (this.services) return renderServices(this.services.project, this.launch, t);
     const space = spaces().find(p => p.active);
     if (this.part === "panels") return this.renderPanels(t, space, cx);
+    // Only a render can ask for the window's size: kept for the "show_agents" command.
+    const view = globalThis.window.viewport_size(), zoom = settings().zoom || 1;
+    this.viewport = { width: view.width / zoom, height: view.height / zoom };
     const shown = space?.tabs ?? [];
     const active = shown.findIndex(tab => tab.active);
     const selected = shown[active]?.id;
