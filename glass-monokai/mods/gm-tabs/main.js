@@ -1,7 +1,8 @@
 // Modified from Herdr's shipped "sheet-tabs" mod (Apache-2.0). See NOTICE.
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings, nextCommand } from "herdr";
+import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings, nextCommand, exec, notify, readTextFile } from "herdr";
+import { openDoc } from "./open.js";
 import { activeProject, drain, readProject } from "./launch.js";
 import { renderServices, runControl } from "./launch-ui.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
@@ -10,6 +11,8 @@ import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarM
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
 const TAB_HEIGHT = 32;
+const CRAMPED = 200; // room for tabs below this: both arrows would leave none for a tab
+const COUNTER_ROOM = 50; // the single hidden-tabs counter and its margins
 const PANELS = {
   files: { label: "Files", icon: "mods/files/file.svg" },
   changes: { label: "Changes", icon: "mods/changes/changes.svg" },
@@ -75,6 +78,35 @@ function confirmCloseTab(id) {
   });
 }
 
+// The Agents board, sized as the sidebar's Agents button opens it.
+function openAgentsBoard({ width, height }) {
+  openOverlay({ mod: "gm-agents", kind: "dialog", frame: "none",
+    width: Math.min(1240, width - 48), height: Math.min(580, height - 48) });
+}
+
+// The project's README in the Markdown viewer, beside the active tab's terminal.
+async function openReadme() {
+  const project = activeProject(), tab = spaces().find(s => s.active)?.tabs.find(t => t.active);
+  if (!project || !tab) return notify({ title: "No project folder", body: "This space has no folder.", level: "warning" });
+  const file = `${project.root}/README.md`;
+  const found = await readTextFile(file, { on: project.on }).then(() => true, () => false);
+  if (!found) return notify({ title: "No README.md", body: project.root, level: "warning" });
+  const inTab = panes().filter(p => p.tab === tab.id && p.mod !== "gm-md");
+  openDoc({ tab: tab.id, pane: (inTab.find(p => p.focused) ?? inTab[0])?.pane, file, on: project.on, cwd: project.root });
+}
+
+// Shows the active space's folder in the system's file manager.
+async function revealProject() {
+  const project = activeProject();
+  if (!project) return notify({ title: "No project folder", body: "This space has no folder.", level: "warning" });
+  if (project.on) return notify({ title: "Project is on another machine", body: `${project.on}: ${project.root}`, level: "warning" });
+  const platform = window()?.platform;
+  const opener = platform === "windows" ? "explorer" : platform === "macos" ? "open" : "xdg-open";
+  const result = await exec(opener, [project.root]).catch(error => ({ code: 1, stderr: String(error) }));
+  // explorer exits with 1 even when it opens the folder.
+  if (result.code !== 0 && opener !== "explorer") notify({ title: "Could not open the folder", body: result.stderr || project.root, level: "error" });
+}
+
 export default class Tabs extends View {
   init(_props, cx) {
     // Opened as the popup listing tabs scrolled out of view.
@@ -91,10 +123,14 @@ export default class Tabs extends View {
     }
     // part "tabs": the tab strip; part "panels": the Files / Changes / Usage buttons in their own box.
     this.part = props()?.part ?? "tabs";
-    // Key binding "gm-tabs.close_tab" (keys.json): confirm, then close the active tab.
-    if (this.part !== "panels") cx.spawn(async () => {
+    // Commands: "close_tab" (keys.json) confirms first; the rest come from the command palette (mod.json).
+    if (this.part !== "panels") cx.spawn(async cx => {
       for (;;) {
         const command = await nextCommand();
+        if (command === "reveal_project") await revealProject();
+        if (command === "open_readme") await openReadme();
+        if (command.startsWith("toggle_")) this.togglePanel(command.slice("toggle_".length), cx);
+        if (command === "show_agents" && this.viewport) openAgentsBoard(this.viewport);
         if (command !== "close_tab") continue;
         const tab = spaces().find(sp => sp.active)?.tabs.find(t => t.active);
         if (tab) confirmCloseTab(tab.id);
@@ -149,7 +185,9 @@ export default class Tabs extends View {
   hidden() {
     const off = this.scroll.offset().x, view = this.scroll.viewport_size().width;
     const left = [], right = [];
-    if (view <= 0) return { left, right };
+    // No room at all says nothing about what is hidden: emptying the list here would
+    // remove the counter, give the strip room, bring the counter back, and so on.
+    if (view <= 0) return this.edges;
     let x = 0;
     for (const { id } of this.shown) {
       const w = this.widths.get(id);
@@ -187,6 +225,13 @@ export default class Tabs extends View {
   choosePanel(space, value, cx) {
     if (space) this.savePanel(space.id, value);
     this.showPanel(value, cx);
+  }
+
+  // As a press on that panel's button: opens it, or closes it when it's the one shown.
+  togglePanel(id, cx) {
+    const root = layout(), panel = findNode(root, "panel"), body = findNode(root, "panel-body");
+    if (!panel || !PANELS[id]) return;
+    this.choosePanel(spaces().find(s => s.active), shownPanel(panel, body) === id ? null : id, cx);
   }
 
   syncSidebar(sidebar) {
@@ -309,6 +354,9 @@ export default class Tabs extends View {
     if (this.services) return renderServices(this.services.project, this.launch, t);
     const space = spaces().find(p => p.active);
     if (this.part === "panels") return this.renderPanels(t, space, cx);
+    // Only a render can ask for the window's size: kept for the "show_agents" command.
+    const view = globalThis.window.viewport_size(), zoom = settings().zoom || 1;
+    this.viewport = { width: view.width / zoom, height: view.height / zoom };
     const shown = space?.tabs ?? [];
     const active = shown.findIndex(tab => tab.active);
     const selected = shown[active]?.id;
@@ -339,7 +387,12 @@ export default class Tabs extends View {
     // The run control keeps its place: the tabs scroll in what it leaves.
     // Never show one project's control under another while its own is still loading.
     const launch = JSON.stringify(activeProject()) === this.launchAt ? this.launch : null;
-    const control = runControl(launch, t, TAB_HEIGHT), runWidth = control ? (this.runWidth ?? 190) + 8 : 0;
+    // Too narrow for both arrows and a tab: one counter and a run control without its name.
+    // Decided from the window and the full control's width, never from what this choice draws.
+    const fullRunWidth = runControl(launch, t, TAB_HEIGHT) ? (this.fullRunWidth ?? 190) + 8 : 0;
+    const cramped = rowWidth - Math.max(6, lightsPadding) - 6 - restore - captionWidth - 28 - fullRunWidth < CRAMPED;
+    const control = runControl(launch, t, TAB_HEIGHT, cramped);
+    const runWidth = control ? ((cramped ? this.smallRunWidth ?? 100 : this.fullRunWidth ?? 190)) + 8 : 0;
     // The run control sits as far from the edge as it does from the top and bottom (6 in the 46 px box).
     const right = compact ? 4 : control ? 6 : 12;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28 - runWidth;
@@ -348,7 +401,8 @@ export default class Tabs extends View {
     const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes").length * 32;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
-    const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
+    const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0)
+      - (cramped && shown.length > 1 ? COUNTER_ROOM : 0);
     const narrowTab = tabWidth < 145;
 
     const stop = (_e, cx) => cx.stop_propagation();
@@ -412,17 +466,18 @@ export default class Tabs extends View {
       this.measuring = null;
       this.edges = { left: [], right: [] };
     }
-    const shape = `${[...ids]}|${selected}|${this.rowWidth}|${runWidth}`;
+    const shape = `${[...ids]}|${selected}|${this.rowWidth}|${runWidth}|${cramped}`;
     if (shape !== this.shape) { this.shape = shape; this.measure(cx); }
     const hiddenLeft = this.edges.left.filter(id => ids.has(id)), hiddenRight = this.edges.right.filter(id => ids.has(id));
-    // How many tabs are off that side; a click lists them.
-    const more = (side, hidden) => div().h(TAB_HEIGHT).self_center().flex_none().flex().items_center().when(side === "left", el => el.mr(4)).when(side === "right", el => el.ml(4).mr(6))
+    const hiddenAll = [...hiddenLeft, ...hiddenRight];
+    // How many tabs are off that side ("all": both, when cramped); a click lists them.
+    const more = (side, hidden) => div().h(TAB_HEIGHT).self_center().flex_none().flex().items_center().when(side === "left", el => el.mr(4)).when(side !== "left", el => el.ml(4).mr(6))
       .child(h_flex().id(`more-${side}`).h(22).px(7).items_center().rounded(11).text_size(11.5).font_medium()
         .bg(t.raised).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
         .accessibility_label(`${hidden.length} more tabs`).tooltip(`${hidden.length} more`)
         .on_mouse_down("left", stop).on_click(() => openOverlay({ mod: "gm-tabs", kind: "popup", width: 220,
           height: Math.min(310, hidden.length * 31 + 10), props: { hidden } }))
-        .child(side === "left" ? `‹ ${hidden.length}` : `${hidden.length} ›`));
+        .child(side === "left" ? `‹ ${hidden.length}` : side === "right" ? `${hidden.length} ›` : `${hidden.length} ▾`));
     const rect = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
     const fade = side => div().absolute().top(0).h_full().w(36).when(side === "left", el => el.left(0)).when(side === "right", el => el.right(0))
       .child(globalThis.window.paint_path(rect, Background.linear_gradient(side === "left" ? 270 : 90, `${t.chrome}00`, t.chrome)).absolute().top(0).left(0).size_full());
@@ -451,19 +506,23 @@ export default class Tabs extends View {
           .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).focus(s => s.bg(t.selected))
           .accessibility_label("Show sidebar").tooltip("Show sidebar").on_mouse_down("left", stop)
           .on_click(toggleSidebar).child(svg("mods/workspace-chrome/sidebar.svg").size(15)))))
-      .when(hiddenLeft.length > 0, el => el.child(more("left", hiddenLeft)))
+      .when(!cramped && hiddenLeft.length > 0, el => el.child(more("left", hiddenLeft)))
       .child(div().relative().flex_initial().min_w(0).h_full()
         .child(h_flex().id("tab-scroll").h_full().items_center().overflow_x_scroll().track_scroll(this.scroll)
           .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } this.measure(cx); })
           .children(shown.map(item)))
-        .when(hiddenLeft.length > 0, el => el.child(fade("left")))
-        .when(hiddenRight.length > 0, el => el.child(fade("right"))))
-      .when(hiddenRight.length > 0, el => el.child(more("right", hiddenRight)))
+        .when(!cramped && hiddenLeft.length > 0, el => el.child(fade("left")))
+        .when(!cramped && hiddenRight.length > 0, el => el.child(fade("right"))))
+      .when(!cramped && hiddenRight.length > 0, el => el.child(more("right", hiddenRight)))
+      .when(cramped && hiddenAll.length > 0, el => el.child(more("all", hiddenAll)))
       .child(div().h(TAB_HEIGHT).self_center().flex_none().flex().items_center()
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
       .when(Boolean(control), el => el.child(h_flex().h(TAB_HEIGHT).self_center().flex_none().items_center().ml(8)
-        .on_size_change(({ width }, cx) => { const next = width / settings().zoom; if (next !== this.runWidth) { this.runWidth = next; cx.notify(); } })
+        .on_size_change(({ width }, cx) => {
+          const next = width / settings().zoom, key = cramped ? "smallRunWidth" : "fullRunWidth";
+          if (next !== this[key]) { this[key] = next; cx.notify(); }
+        })
         .child(control)))
       .child(h_flex().h(TAB_HEIGHT).self_center().flex_none().items_center()
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()

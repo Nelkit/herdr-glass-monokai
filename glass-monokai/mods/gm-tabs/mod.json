@@ -4,5 +4,37 @@
   "cloned_from": {
     "name": "sheet-tabs",
     "version": "0.1.21"
-  }
+  },
+  "palette": [
+    {
+      "title": "Open project in Finder",
+      "command": "gm-tabs.reveal_project",
+      "words": "reveal folder directory"
+    },
+    {
+      "title": "Show Agents Board",
+      "command": "gm-tabs.show_agents",
+      "words": "overview"
+    },
+    {
+      "title": "Toggle Files Panel",
+      "command": "gm-tabs.toggle_files",
+      "words": "show hide"
+    },
+    {
+      "title": "Toggle Changes Panel",
+      "command": "gm-tabs.toggle_changes",
+      "words": "show hide"
+    },
+    {
+      "title": "Toggle Usage Panel",
+      "command": "gm-tabs.toggle_usage",
+      "words": "show hide"
+    },
+    {
+      "title": "Open Project README",
+      "command": "gm-tabs.open_readme",
+      "words": "markdown docs"
+    }
+  ]
 }

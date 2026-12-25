@@ -54,7 +54,8 @@ function toggle(t, id, project, config, size, inBar = false) {
     .child(svg(`mods/gm-tabs/${running ? "stop" : "play"}.svg`).size(15).text_color(running ? STOP : PLAY));
 }
 
-export function runControl(launch, t, height) {
+// `small` drops the service name, for a narrow window; the tooltip then carries it.
+export function runControl(launch, t, height, small = false) {
   if (!launch) return null;
   const { project, configs, file, error } = launch;
   const ready = configs.filter(c => !c.skipped);
@@ -69,9 +70,9 @@ export function runControl(launch, t, height) {
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
     .child(h_flex().id("run-pick").h_full().rounded_l(8).pl(10).pr(several ? 8 : 10).gap(7).items_center()
       .when(several, el => el.cursor_pointer().hover(s => s.bg(t.hover)).on_click(open))
-      .tooltip(error ?? current?.command.slice(0, 200) ?? file)
+      .tooltip(error ?? (current ? `${small ? `${current.name}: ` : ""}${current.command.slice(0, 200)}` : file))
       .child(toolIcon(t, current))
-      .child(div().max_w(110).truncate().child(current?.name ?? "launch.json"))
+      .when(!small, el => el.child(div().max_w(110).truncate().child(current?.name ?? "launch.json")))
       // The uneven padding centers the digit's ink, which sits left of its cell.
       .when(several && running > 0, el => el.child(h_flex().h(15).min_w(16).pl(5).pr(3).flex_none().items_center().justify_center()
         .rounded(8).bg(PLAY).text_size(10).font_semibold().text_color("#17181a").child(String(running))))
