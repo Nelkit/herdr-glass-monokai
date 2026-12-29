@@ -41,6 +41,8 @@ export default class Markdown extends View {
     // Opened some other way than openDoc: tell the header and Files what it shows.
     if (!docOf(this.given.tab) && this.given.tab && this.given.file) setShared("gm-md.tabs", { ...shared("gm-md.tabs"), [this.given.tab]: { file: this.given.file, on: this.given.on ?? null, cwd: this.given.cwd ?? null } });
     this.follow(cx);
+    // Another file for this tab. Not from render: its cx expires before the file is read.
+    cx.timer.every(200, cx => this.follow(cx));
     // Another machine's folders can't be watched, so its file is read again now and then.
     cx.timer.every(5000, cx => { if (this.doc?.on && window()?.visible) this.load(cx); });
   }
@@ -62,6 +64,7 @@ export default class Markdown extends View {
     this.watching = null;
     this.doc = doc; this.text = null; this.disk = null; this.error = null; this.blocks = []; this.photo = null; this.actual = false;
     this.code?.release(); this.code = null;
+    cx.notify();
     if (!doc) return;
     this.load(cx);
     if (!doc.on) this.watch(doc, cx);
@@ -84,6 +87,7 @@ export default class Markdown extends View {
 
   async load(cx) {
     const doc = this.doc;
+    if (!doc) return;
     if (isImage(doc.file)) return this.loadPhoto(doc, cx);
     let text = null, error = null;
     try { text = await readTextFile(doc.file, { on: doc.on }); } catch { error = "Cannot read this file"; }
@@ -209,8 +213,8 @@ export default class Markdown extends View {
     if (this.viewBefore) { setViewMode(this.viewBefore); this.viewBefore = null; }
     this.text = null;
     this.code?.release(); this.code = null;
-    this.follow(cx);
-    this.load(cx);
+    // A click's cx expires too: read in a task, which has its own.
+    cx.spawn(async cx => { this.follow(cx); await this.load(cx); });
     cx.notify();
   }
 
@@ -341,7 +345,6 @@ export default class Markdown extends View {
 
   render(cx) {
     if (this.given.zoom) return this.lightbox(theme(), this.given.zoom, () => closeOverlay(this.given.overlay));
-    if (!checking()) this.follow(cx);
     const t = theme(), mode = viewMode();
     const root = v_flex().id("gm-md").size_full().min_h(0).overflow_hidden().relative().text_color(t.foreground).text_size(13)
       .track_focus(this.handle)
